@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.2 (2026-11-28)
 
 - Gather mode and gather runs count a spot as visited from 80 yards, not 30: close enough to see on the minimap whether anything has spawned there, so empty spots no longer pull you on long detours.
 
