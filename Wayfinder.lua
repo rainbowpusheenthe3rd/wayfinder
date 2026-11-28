@@ -10,6 +10,11 @@
 -- counter-clockwise. The arrow is a 3D arrow on the ground pre-rendered at FRAMES angles in that same sense
 -- (tools/wayfinder_textures.py); the frame nearest the bearing is shown. Each step also sets Blizzard's own map
 -- pin, which draws the in-world marker. On another continent there is no direction; the text says where to go.
+--
+-- Two live modes stand beside the runs (/wf mode, or the run menu), each worked out in game from where you stand:
+-- Quest mode walks your quest log's objectives on this continent, and Gather mode walks the herb and ore spots
+-- known for your zone. Both are the shortest open tour by nearest neighbour and 2-opt (Tour.lua): the most
+-- efficient walk by distance, not the order a quest guide would give.
 
 local ADDON, ns = ...
 
@@ -137,7 +142,34 @@ local function Print(msg)
     DEFAULT_CHAT_FRAME:AddMessage("|cff66ccffWayfinder|r: " .. msg)
 end
 
+--- Whether a value is one the game keeps secret (in combat, on newer clients); false where there are none.
+-- Args:
+--   v: any value.
+-- Returns:
+--   True if the value can't be read or compared.
+local function Secret(v)
+    return issecretvalue ~= nil and issecretvalue(v) or false
+end
+
+local function Pack(ok, ...) if ok then return ... end end
+
+--- Call a game function if it exists, without letting it throw.
+-- Args:
+--   f: the function, or nil where this client lacks it.
+--   ...: its arguments.
+-- Returns:
+--   What it returns, or nothing if it's missing or errors.
+local function Call(f, ...)
+    if type(f) == "function" then return Pack(pcall(f, ...)) end
+end
+
 -- Runs ------------------------------------------------------------------------------------------------------
+
+-- the live modes' runs: their steps are worked out in game from where you stand (Live, below)
+local LIVE = {
+    quest = { id = "live-quest", name = "Quest mode", live = "quest", steps = {} },
+    gather = { id = "live-gather", name = "Gather mode", live = "gather", mode = "gather", steps = {} },
+}
 
 local function Runs()
     local out = {}
@@ -151,6 +183,7 @@ local function Runs()
 end
 
 local function ActiveRun()
+    if db.mode and LIVE[db.mode] then return LIVE[db.mode] end
     local runs = Runs()
     for _, r in ipairs(runs) do
         if r.id == db.active then return r end
@@ -191,13 +224,14 @@ local function SetAt(run, step) db.at[run.id] = step and step.id or "done" end
 -- Position --------------------------------------------------------------------------------------------------
 
 local function World(mapID, x, y)
+    if not (mapID and x and y) or Secret(mapID) or Secret(x) or Secret(y) then return end
     local cont, pos = C_Map.GetWorldPosFromMapPos(mapID, CreateVector2D(x, y))
-    if cont and pos then return cont, pos.x, pos.y end
+    if cont and pos and not (Secret(cont) or Secret(pos.x) or Secret(pos.y)) then return cont, pos.x, pos.y end
 end
 
 local function PlayerWorld()
     local mapID = C_Map.GetBestMapForUnit("player")
-    if not mapID then return end
+    if not mapID or Secret(mapID) then return end
     local p = C_Map.GetPlayerMapPosition(mapID, "player")
     if not p then return end
     local px, py = p:GetXY()
@@ -241,7 +275,7 @@ local function WhoTag(run)
     local cc = RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
     local name = UnitName("player")
     local tag = ("|cffd4a017Wayfinder|r · %s"):format(cc and cc.colorStr and ("|c%s%s|r"):format(cc.colorStr, name) or name)
-    if run and not run.char and run.id ~= "catch-up" and run.id ~= "my-waypoints" then
+    if run and not run.char and not run.live and run.id ~= "catch-up" and run.id ~= "my-waypoints" then
         tag = tag .. " |cff999999(any character)|r"
     end
     return tag
@@ -258,6 +292,244 @@ local function RecordTracking()
         if t and t.name then names[#names + 1] = t.name end
     end
     db.chars[CharKey()] = { tracking = names, at = time() }
+end
+
+-- Live modes ------------------------------------------------------------------------------------------------
+-- Quest mode: every quest in your log with a place on this continent, from the quest map pins
+-- (C_QuestLog.GetQuestsOnMap on each zone of the continent) and, for the rest, the quest's next waypoint
+-- (C_QuestLog.GetNextWaypoint). Gather mode: the herb and ore spots of the gather runs in Route.lua that lie in your
+-- zone, kept to the gathering professions this character has when that can be read. Either way the stops are
+-- put in world yards and ordered as the shortest open tour from you (Tour.lua). Quest mode works it out again
+-- when the quest log changes or you reach a stop; Gather mode when you change zone or skills, and otherwise moves
+-- on as the gather runs do. Rebuilds wait REBUILD_GAP seconds after the last.
+
+local REBUILD_GAP, QUEST_YARDS = 2, 20
+-- the arrow and wisp take the next node's colour in Gather mode: leaf green for a herb, copper for ore
+local KIND_COLOUR = { herb = { 0.45, 0.85, 0.35 }, ore = { 0.85, 0.5, 0.25 } }
+local GATHER_SKILL = { [182] = "herb", [186] = "ore" }  -- SkillLineIDs: Herbalism, Mining (warcraft.wiki.gg)
+local ORE_NAMES = { "vein", "deposit", "amber", "%f[%a]ore%f[%A]", "lode", "seam", "chunk" }
+local MAP_ZONE, MAP_CONTINENT = 3, 2  -- Enum.UIMapType
+local dirty, builtAt, reached = true, -math.huge, {}
+
+--- Herb or ore, for a gather run's step: the step's own kind or name first, then the run's.
+-- Args:
+--   step: a run step; its title reads "<node>, <zone>".
+--   run: the run it belongs to.
+-- Returns:
+--   "herb", "ore", or nil for a step that isn't a node (such as "Auberdine: the mailbox").
+local function NodeKind(step, run)
+    if step.kind == "herb" or step.kind == "ore" then return step.kind end
+    local name = (step.title or ""):match("^([^,]*)") or ""
+    if name == "" or name:find(":") then return nil end
+    local lower = name:lower()
+    for _, pattern in ipairs(ORE_NAMES) do
+        if lower:find(pattern) then return "ore" end
+    end
+    if (run.name or ""):match("^Mine:") then return "ore" end
+    return "herb"
+end
+
+--- The map of a given type that holds a map, climbing its parents.
+-- Args:
+--   mapID: a uiMapID.
+--   mapType: the Enum.UIMapType wanted (zone or continent).
+-- Returns:
+--   That map's ID, or nil if none is found.
+local function MapOfType(mapID, mapType)
+    for _ = 1, 10 do
+        local info = mapID and C_Map.GetMapInfo and Call(C_Map.GetMapInfo, mapID)
+        if not info or Secret(info.mapType) then return end
+        if info.mapType == mapType then return mapID end
+        mapID = info.parentMapID
+    end
+end
+
+--- The gathering professions this character has, where the game says.
+-- Returns:
+--   A table such as { herb = true }, or nil when neither shows (unknown, so nothing is filtered out).
+local function Gathers()
+    if not C_SkillInfo then return end
+    local has = {}
+    for id, kind in pairs(GATHER_SKILL) do
+        local info = Call(C_SkillInfo.GetSkillLineInfoByID, id)
+        if info and not Secret(info.rank) and (info.rank or 0) > 0 then has[kind] = true end
+    end
+    local n = Call(C_SkillInfo.GetNumSkillLines)
+    for i = 1, (n and not Secret(n)) and n or 0 do
+        local info = Call(C_SkillInfo.GetSkillLineInfo, i)
+        local kind = info and not Secret(info.skillID) and GATHER_SKILL[info.skillID]
+        if kind then has[kind] = true end
+    end
+    if next(has) then return has end
+end
+
+--- Order stops as the shortest open tour from you and make them the live run's steps.
+-- Args:
+--   run: the live run.
+--   start: your world position, { x, y }.
+--   stops: an array of { x, y, step } in world yards.
+local function SetTour(run, start, stops)
+    local steps = {}
+    for i, s in ipairs(ns.Tour.Tour(start, stops)) do steps[i] = s.step end
+    run.steps, run.built = steps, true
+    db.at[run.id] = steps[1] and steps[1].id
+    lastSpot = nil
+end
+
+--- Gather mode: the herb and ore spots known in your zone.
+-- Args:
+--   run: the live gather run.
+-- Returns:
+--   True once built; false while your position can't be read.
+local function BuildGather(run)
+    local pc, px, py = PlayerWorld()
+    if not pc then return false end
+    local zone = MapOfType(C_Map.GetBestMapForUnit("player"), MAP_ZONE) or C_Map.GetBestMapForUnit("player")
+    local has, faction, zoneOf, seenKey, stops = Gathers(), UnitFactionGroup("player"), {}, {}, {}
+    for _, r in ipairs(ns.RUNS or {}) do
+        if r.mode == "gather" and not r.item and not (r.name or ""):match("^Lumber") then
+            for _, s in ipairs(r.steps or {}) do
+                local kind = s.x and s.map and (not s.faction or s.faction == faction) and NodeKind(s, r)
+                if kind and (not has or has[kind]) then
+                    if zoneOf[s.map] == nil then zoneOf[s.map] = MapOfType(s.map, MAP_ZONE) or s.map end
+                    local key = ("%d:%.1f:%.1f"):format(s.map, s.x, s.y)
+                    local c, wx, wy = World(s.map, s.x / 100, s.y / 100)
+                    if zoneOf[s.map] == zone and not seenKey[key] and c == pc then
+                        seenKey[key] = true
+                        stops[#stops + 1] = { x = wx, y = wy, step = { id = "g-" .. key, map = s.map, x = s.x, y = s.y,
+                            title = s.title, kind = kind } }
+                    end
+                end
+            end
+        end
+    end
+    run.zone, run.filter = zone and MapName(zone), has
+    SetTour(run, { x = px, y = py }, stops)
+    return true
+end
+
+--- The zone maps of the continent you're on, and the map you're on.
+-- Returns:
+--   An array of uiMapIDs.
+local function ContinentZones()
+    local here = C_Map.GetBestMapForUnit("player")
+    local out, seenMap = {}, {}
+    local function Add(m) if m and not seenMap[m] then seenMap[m] = true; out[#out + 1] = m end end
+    Add(here)
+    Add(MapOfType(here, MAP_ZONE))
+    local cont = MapOfType(here, MAP_CONTINENT)
+    local kids = cont and C_Map.GetMapChildrenInfo and Call(C_Map.GetMapChildrenInfo, cont, MAP_ZONE, true)
+    for _, k in ipairs(type(kids) == "table" and kids or {}) do
+        if not Secret(k.mapID) then Add(k.mapID) end
+    end
+    return out
+end
+
+--- Quest mode: your quests' objectives on this continent, less the ones you've just reached.
+-- Args:
+--   run: the live quest run.
+-- Returns:
+--   True once built; false while your position can't be read.
+local function BuildQuests(run)
+    local pc, px, py = PlayerWorld()
+    if not pc then return false end
+    local Q = C_QuestLog
+    local titles, ids = {}, {}
+    local n = Q and Call(Q.GetNumQuestLogEntries)
+    for i = 1, (n and not Secret(n)) and n or 0 do
+        local info = Call(Q.GetInfo, i)
+        local id = info and info.questID
+        if id and not Secret(id) and not Secret(info.isHeader) and not info.isHeader and not info.isHidden then
+            titles[id] = (not Secret(info.title) and info.title) or ("Quest " .. id)
+            ids[#ids + 1] = id
+        end
+    end
+    table.sort(ids)
+    local where = {}
+    if #ids > 0 then
+        for _, m in ipairs(ContinentZones()) do
+            local pois = Call(Q.GetQuestsOnMap, m)
+            for _, p in ipairs(type(pois) == "table" and pois or {}) do
+                local id = p.questID
+                if id and not Secret(id) and titles[id] and not where[id] and not p.isQuestStart
+                    and not Secret(p.x) and not Secret(p.y) and p.x and p.y then
+                    where[id] = { map = m, x = p.x, y = p.y }
+                end
+            end
+        end
+    end
+    local stops = {}
+    for _, id in ipairs(ids) do
+        local w = where[id]
+        if not w then
+            local m, x, y = Call(Q.GetNextWaypoint, id)
+            if m and x and y and not (Secret(m) or Secret(x) or Secret(y)) then w = { map = m, x = x, y = y } end
+        end
+        local c, wx, wy
+        if w then c, wx, wy = World(w.map, w.x, w.y) end
+        if c and c == pc then
+            local key = ("%d:%.1f:%.1f"):format(w.map, w.x * 100, w.y * 100)
+            if reached[id] ~= key then
+                local done = Call(Q.ReadyForTurnIn, id)
+                if done == nil or Secret(done) then done = Call(Q.IsComplete, id) end
+                done = done == true
+                stops[#stops + 1] = { x = wx, y = wy, step = { id = "q" .. id, quest = id, key = key, map = w.map,
+                    x = w.x * 100, y = w.y * 100, title = (done and "Turn in: " or "") .. titles[id] } }
+            end
+        end
+    end
+    SetTour(run, { x = px, y = py }, stops)
+    return true
+end
+
+--- Work the live run out again from where you stand, if a mode is on.
+local function Rebuild()
+    local run = db.mode and LIVE[db.mode]
+    if not run then return end
+    if (run.live == "quest" and BuildQuests or BuildGather)(run) then dirty, builtAt = false, GetTime() end
+end
+
+--- Each tick: rebuild a live run that's out of date, no sooner than REBUILD_GAP after the last.
+local function LiveTick()
+    if db.mode and dirty and GetTime() - builtAt >= REBUILD_GAP then Rebuild() end
+end
+
+--- A quest stop reached (or skipped with Next): leave it out until its place changes, and rebuild.
+-- Args:
+--   step: the live quest step.
+local function ReachQuest(step)
+    if step and step.quest then reached[step.quest] = step.key end
+    dirty = true
+end
+
+--- Switch mode for this character, saved per character.
+-- Args:
+--   mode: "quest", "gather", or nil for the runs.
+--   quiet: true to switch without a word in chat.
+local function SetMode(mode, quiet)
+    db.mode = LIVE[mode] and mode or nil
+    db.modeBy[CharKey()] = db.mode
+    reached, dirty, builtAt = {}, true, -math.huge
+    if LIVE[mode] then LIVE[mode].steps, LIVE[mode].built = {}, false end  -- never show an old route
+    Rebuild()
+    if quiet then return end
+    if db.mode == "quest" then
+        Print("Quest mode: the shortest walk through your quests from where you stand, by distance, not quest order.")
+    elseif db.mode == "gather" then
+        Print("Gather mode: the herb and ore spots near you, nearest first. Green is a herb, copper is ore.")
+    else
+        Print("Back to your runs.")
+    end
+    Announce()
+end
+
+--- /wf mode [quest|gather|off]: alternate Quest and Gather mode, or choose one, or go back to the runs.
+-- Args:
+--   arg: the word after /wf mode, lower case.
+local function ModeCommand(arg)
+    if arg == "quest" or arg == "gather" then return SetMode(arg) end
+    if arg == "off" or arg == "runs" then return SetMode(nil) end
+    SetMode(db.mode == "quest" and "gather" or "quest")
 end
 
 -- Display ---------------------------------------------------------------------------------------------------
@@ -281,9 +553,12 @@ local function Wisp()
     return select(2, UnitRace("player")) == "NightElf"
 end
 
+local tinted  -- the Gather mode colour on the arrow now, or nil for its own
+
 -- the arrow or the wisp, as chosen; called once the frame exists and whenever /wf wisp switches
 local function ApplyLook()
     if not arrow then return end
+    tinted = nil
     local class = select(2, UnitClass("player"))
     local cc = RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
     if Wisp() then
@@ -297,6 +572,19 @@ local function ApplyLook()
         shadow:SetSize(SIZE, SIZE)
         arrow:SetSize(SIZE, SIZE)
         for _, m in ipairs(motes) do m:Hide() end
+    end
+end
+
+--- Colour the arrow or wisp for Gather mode's next node, or give it back its own look.
+-- Args:
+--   colour: { r, g, b } from KIND_COLOUR, or nil.
+local function Tint(colour)
+    if colour == tinted then return end
+    if colour then
+        arrow:SetVertexColor(colour[1], colour[2], colour[3], 1)
+        tinted = colour
+    else
+        ApplyLook()
     end
 end
 
@@ -327,6 +615,7 @@ local function Update()
     frame:SetAlpha(over and HOVER_ALPHA or (Wisp() and WISP_ALPHA or ALPHA))
     Chrome(over)
     local step, n, total, run = Current()
+    Tint(run and run.live == "gather" and step and KIND_COLOUR[step.kind] or nil)
     if not run then
         Point(); title:SetText("No runs loaded"); learn:SetText(""); info:SetText("")
         return
@@ -334,6 +623,17 @@ local function Update()
     runButton:SetText(("%s  %d/%d"):format(run.name, math.min(n, total), total))
     who:SetText(WhoTag(run))
     Pin(step)
+    if run.live and total == 0 then
+        Point(); learn:SetText(""); info:SetText("/wf mode switches modes")
+        if not run.built then
+            title:SetText("Working out the route")
+        elseif run.live == "quest" then
+            title:SetText("No quests with a place on this continent")
+        else
+            title:SetText(("No herb or ore spots known in %s"):format(run.zone or "this zone"))
+        end
+        return
+    end
     if not step then
         Point(); title:SetText("|cff33ff33Run complete|r"); learn:SetText("")
         info:SetText("Next starts it again"); nextButton:SetText("Restart")
@@ -417,6 +717,7 @@ local function Update()
         return
     end
     local yards, dN, dW = Yards(step)
+    if run.live == "quest" and yards and yards <= QUEST_YARDS then ReachQuest(step) end  -- rebuilt next tick or so
     if not yards then
         Point(); info:SetText(PlayerWorld() and ("Travel to %s"):format(MapName(step.map)) or "No position here")
     elseif yards <= ARRIVE_YARDS then
@@ -448,6 +749,11 @@ end
 local function Next()
     local step, n, _, run = Current()
     if not run then return end
+    if run.live == "quest" and step then  -- done with this stop: the walk is worked out again without it
+        ReachQuest(step)
+        Rebuild()
+        return Announce()
+    end
     local steps = Steps(run)
     if step then SetAt(run, steps[n + 1]) else SetAt(run, steps[1]) end
     -- a finished catch-up hands you back to the run it interrupted
@@ -468,6 +774,7 @@ local function Prev()
 end
 
 local function CycleRun()
+    if db.mode then return SetMode(nil) end  -- out of a live mode, back to the run you had
     local runs = Runs()
     for i, r in ipairs(runs) do
         if r.id == db.active then
@@ -483,19 +790,33 @@ end
 local function PickRun(owner)
     if not (MenuUtil and MenuUtil.CreateContextMenu) then return CycleRun() end
     MenuUtil.CreateContextMenu(owner, function(_, root)
+        root:CreateTitle("Live from where you stand")
+        root:CreateRadio("Quest mode: shortest walk through your quests", function() return db.mode == "quest" end,
+            function() SetMode("quest") end)
+        root:CreateRadio("Gather mode: herbs and ore near you", function() return db.mode == "gather" end,
+            function() SetMode("gather") end)
+        root:CreateDivider()
         root:CreateTitle("Pick a run")
         for _, r in ipairs(Runs()) do
             local steps = Steps(r)
             local at, n = db.at[r.id], 1
             for i, s in ipairs(steps) do if s.id == at then n = i end end
             local label = r.name .. (at == "done" and "  |cff33ff33done|r" or ("  (%d/%d)"):format(n, #steps))
-            root:CreateRadio(label, function() return r.id == db.active end, function()
+            root:CreateRadio(label, function() return not db.mode and r.id == db.active end, function()
                 db.active = r.id
+                if db.mode then SetMode(nil, true) end
                 Announce()
             end)
         end
         local run = ActiveRun()
-        if run then
+        if run and run.live then
+            root:CreateDivider()
+            root:CreateButton("Work the route out again from here", function()
+                dirty = true
+                Rebuild()
+                Announce()
+            end)
+        elseif run then
             root:CreateDivider()
             root:CreateButton(("Start %s over"):format(run.name), function()
                 db.at[run.id] = nil
@@ -515,6 +836,10 @@ end
 local function Here(quiet)
     local step, _, _, run = Current()
     if not step then return end
+    if run.live then
+        if not quiet then Print("a live mode's stops come from the game, so there's nothing to fix") end
+        return
+    end
     local p = C_Map.GetPlayerMapPosition(step.map, "player")
     if not p then
         if not quiet then Print("you're not on " .. MapName(step.map)) end
@@ -746,6 +1071,7 @@ local function CatchUp()
     if #steps == 0 then
         return Print(#pot.steps > 0 and "nothing fits before the queue pops; it'll keep" or "caught up: nothing waiting")
     end
+    if db.mode then SetMode(nil, true) end  -- the errands take over from a live mode
     local names = {}
     for _, s in ipairs(steps) do names[#names + 1] = s.title end
     Print(("Catch-up, about %s: %s"):format(Clock(total), table.concat(names, "; ")))
@@ -1001,6 +1327,7 @@ local function Build()
         queueAt = queueAt + elapsed
         elapsed = 0
         if queueAt >= 1 then queueAt = 0; QueueTick() end
+        LiveTick()
         Update()
         Animate()
         CatchLine()
@@ -1018,6 +1345,7 @@ SlashCmdList.WAYFINDER = function(msg)
     elseif cmd == "prev" or cmd == "back" then Prev()
     elseif cmd == "here" then Here()
     elseif cmd == "run" then CycleRun()
+    elseif cmd == "mode" then ModeCommand(rest:lower())
     elseif cmd == "wisp" then
         db.wisp = not Wisp()
         ApplyLook()
@@ -1056,6 +1384,7 @@ SlashCmdList.WAYFINDER = function(msg)
     else
         Print("Back, Next, and the run name switches runs. Talk to the trainer and close the window: it moves on.")
         Print("/wf list | here (this step is where I stand) | way <x> <y> [title] | restart | sound | voice | hide | show. Drag to move.")
+        Print("/wf mode: Quest mode (your quests, shortest walk) and Gather mode (herbs and ore) in turn; /wf mode off for your runs.")
     end
 end
 
@@ -1071,6 +1400,10 @@ for _, e in ipairs({ "MAIL_SHOW", "MAIL_CLOSED", "AUCTION_HOUSE_SHOW", "AUCTION_
                      "UPDATE_BATTLEFIELD_STATUS" }) do
     events:RegisterEvent(e)
 end
+-- what puts a live mode out of date; registered without failing on a client that lacks one
+local LIVE_ON = { QUEST_LOG_UPDATE = true, QUEST_WATCH_LIST_CHANGED = true, QUEST_POI_UPDATE = true,
+                  ZONE_CHANGED_NEW_AREA = true, SKILL_LINES_CHANGED = true }
+for e in pairs(LIVE_ON) do pcall(events.RegisterEvent, events, e) end
 local wasInside
 events:SetScript("OnEvent", function(_, event, name)
     if event == "ADDON_LOADED" and name == ADDON then
@@ -1085,6 +1418,10 @@ events:SetScript("OnEvent", function(_, event, name)
         db.chars = db.chars or {}
         db.places = db.places or {}
         db.queues = db.queues or {}
+        -- each character keeps its own mode: nil (the runs), "quest" or "gather"
+        db.modeBy = db.modeBy or {}
+        db.mode = LIVE[db.modeBy[CharKey()]] and db.modeBy[CharKey()] or nil
+        dirty = true
         if db.active == "lumberjack" and db.started then db.active = db.started end  -- undo the faulty detour
         -- each character keeps its own chosen run (before this, one choice was shared by everyone)
         db.activeBy = db.activeBy or {}
@@ -1133,6 +1470,9 @@ events:SetScript("OnEvent", function(_, event, name)
         TrainerShown()
     elseif event == "TRAINER_CLOSED" then
         TrainerClosed()
+    elseif LIVE_ON[event] then
+        -- Gather mode only cares about where you are and what you can gather
+        if db.mode == "quest" or (event == "ZONE_CHANGED_NEW_AREA" or event == "SKILL_LINES_CHANGED") then dirty = true end
     elseif LEARN_ON[event] then
         LearnPlace(LEARN_ON[event])
     elseif event == "MAIL_CLOSED" or event == "AUCTION_HOUSE_CLOSED" or event == "TRADE_SKILL_CLOSE" then
@@ -1170,7 +1510,7 @@ if Minimap then  -- every client has one; test stubs may not
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
         GameTooltip:AddLine(("|c%s%s|r · %s"):format(COLOUR, NAME, cc and cc.colorStr and ("|c%s%s|r"):format(cc.colorStr, who) or who))
         GameTooltip:AddLine("Left-click: show or hide the arrow", 1, 1, 1)
-        GameTooltip:AddLine("Right-click: pick a run", 1, 1, 1)
+        GameTooltip:AddLine("Right-click: pick a run, or Quest or Gather mode", 1, 1, 1)
         GameTooltip:AddLine("Drag: move this button", 0.7, 0.7, 0.7)
         GameTooltip:Show()
     end)

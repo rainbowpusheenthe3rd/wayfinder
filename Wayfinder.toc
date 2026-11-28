@@ -8,4 +8,5 @@
 
 Voices.lua
 Route.lua
+Tour.lua
 Wayfinder.lua

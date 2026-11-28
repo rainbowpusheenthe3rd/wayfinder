@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Quest mode (`/wf mode`, or the run menu): your quests on this continent as the shortest walk from where you stand (nearest neighbour, then 2-opt), worked out again when the quest log changes or you reach a stop.
+- Gather mode (`/wf mode` again): the herb and ore spots known in your zone, kept to your gathering professions, nearest first; the arrow or wisp is leaf green when a herb is next and copper when ore is next. Saved per character; `/wf mode off` goes back to the runs.
+
 ## 0.1.0 (2026-11-20)
 
 - A see-through arrow points to the next waypoint and counts down the yards, across zones on the same continent.

@@ -18,6 +18,13 @@
 - **The game's own marker too.** Each step sets Blizzard's map pin, so the in-world marker shows where you're going.
 - **Gathering loops that move on by themselves.** On a gather run, passing within 30 yards of the current spot, or
   any of the next 12, moves you on, and the end loops back to the start.
+- **Quest mode: the shortest walk through your quests.** `/wf mode` (or the run menu) takes every quest in your log
+  with a place on this continent and orders them as the shortest walk from where you stand, worked out in game
+  (nearest neighbour, then 2-opt). It is the most efficient path by distance, not a quest guide's order, and it
+  works the walk out again when your quest log changes or you reach a stop.
+- **Gather mode: herbs and ore from where you stand.** `/wf mode` again walks the herb and ore spots Wayfinder knows
+  in your zone, kept to the gathering professions the game shows you have, nearest first, and moves on as you pass them. The arrow
+  or wisp turns leaf green when a herb is next and copper when ore is next. `/wf mode off` goes back to your runs.
 - **Trainer runs that keep up with you.** Talk to the trainer near a step and Wayfinder saves where they really
   stand; close their window and it moves on to the next step.
 - **Your own routes.** `/wf way <x> <y> [title]` adds a waypoint on the map you're on to your own "My waypoints"
@@ -52,7 +59,7 @@ how far it is.
 
 Commands: `/wf next`, `/wf back`, `/wf list` (the run's steps), `/wf run` (next run), `/wf here` (this step is where
 I stand), `/wf way <x> <y> [title]`, `/wf restart` (start the run over and clear its fixes), `/wf wisp`,
-`/wf voice`, `/wf sound`, `/wf hide | show`.
+`/wf voice`, `/wf sound`, `/wf mode [quest | gather | off]`, `/wf hide | show`.
 
 <details>
 <summary>Art and development</summary>

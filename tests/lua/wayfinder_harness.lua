@@ -1,0 +1,296 @@
+-- Wayfinder against a stubbed game: the tour (nearest neighbour, then 2-opt), the Quest and Gather mode toggle
+-- and its saving per character, Quest mode's stops from stubbed quest APIs, Gather mode's tint by the next
+-- node's kind, and no errors when the APIs are missing or the values secret.
+local dir = ...
+local ok = 0
+local function check(c, msg) assert(c, msg); ok = ok + 1 end
+
+-- Tour.lua alone -------------------------------------------------------------------------------------------
+
+local tns = {}
+assert(loadfile(dir .. "/Tour.lua"))("Wayfinder", tns)
+local T = tns.Tour
+local function P(x, y) return { x = x, y = y } end
+
+-- do segments ab and cd cross (properly, not just touch)?
+local function Cross(a, b, c, d)
+    local function O(p, q, r) return (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x) end
+    return O(a, b, c) * O(a, b, d) < 0 and O(c, d, a) * O(c, d, b) < 0
+end
+local function Crossings(start, path)
+    local pts, n = { start }, 0
+    for _, p in ipairs(path) do pts[#pts + 1] = p end
+    for i = 1, #pts - 1 do
+        for j = i + 2, #pts - 1 do
+            if Cross(pts[i], pts[i + 1], pts[j], pts[j + 1]) then n = n + 1 end
+        end
+    end
+    return n
+end
+
+local S = P(0, 0)
+local crossed = { P(2, 2), P(2, 0), P(0, 2) }  -- legs S-(2,2) and (2,0)-(0,2) cross at (1,1)
+check(Crossings(S, crossed) == 1, "the test path has one crossing")
+local before = T.Length(S, crossed)
+T.TwoOpt(S, crossed)
+check(Crossings(S, crossed) == 0, "2-opt removes the crossing")
+check(T.Length(S, crossed) < before - 1, "and the walk is shorter for it")
+
+local pts = { P(10, 0), P(1, 0), P(5, 5) }
+local tour = T.Tour(P(0, 0), pts)
+check(tour[1] == pts[2], "the tour starts with the stop nearest you")
+check(T.Tour(P(10, 1), pts)[1] == pts[1], "from somewhere else, it starts nearest there")
+check(pts[1].x == 10 and pts[2].x == 1 and #pts == 3, "the points given are left as they were")
+check(#T.Tour(P(0, 0), {}) == 0, "no points, no tour")
+
+-- A grid walked from a corner: the open tour should not cross itself
+local grid = {}
+for gx = 0, 4 do for gy = 0, 4 do if gx + gy > 0 then grid[#grid + 1] = P(gx * 7 % 5, gy * 3 % 5) end end end
+check(Crossings(P(0, 0), T.Tour(P(0, 0), grid)) == 0, "a 24-point tour has no crossings")
+
+-- The game ----------------------------------------------------------------------------------------------------
+
+local now, chat = 100, {}
+function GetTime() return now end
+time, date = os.time, os.date
+SlashCmdList = {}
+DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) chat[#chat + 1] = m end }
+local me = "Chalice"
+function UnitName() return me end
+function GetRealmName() return "Forever" end
+function UnitRace() return "Night Elf", "NightElf" end
+function UnitClass() return "Druid", "DRUID" end
+function UnitSex() return 3 end
+function UnitFactionGroup() return "Alliance" end
+function IsInInstance() return false end
+function GetPlayerFacing() return 0 end
+function PlaySoundFile() end
+RAID_CLASS_COLORS = { DRUID = { r = 1, g = 0.49, b = 0.04, colorStr = "ffff7c0a" } }
+
+-- one map-% is 10 yards; maps 1438 and 1439 are on Kalimdor (1414), 1453 on the Eastern Kingdoms (1415)
+local CONT = { [1438] = 1414, [1439] = 1414, [1453] = 1415 }
+local MAPS = { [1438] = { mapType = 3, parentMapID = 1414 }, [1439] = { mapType = 3, parentMapID = 1414 },
+               [1453] = { mapType = 3, parentMapID = 1415 }, [1414] = { mapType = 2, parentMapID = 947 },
+               [1415] = { mapType = 2, parentMapID = 947 }, [947] = { mapType = 1, parentMapID = 0 } }
+local player = { map = 1439, x = 0.25, y = 0.40 }
+local SECRET = setmetatable({}, { __tostring = function() return "secret" end })
+function CreateVector2D(x, y) return { x = x, y = y } end
+C_Map = {
+    GetBestMapForUnit = function() return player.map end,
+    GetPlayerMapPosition = function() return { GetXY = function() return player.x, player.y end } end,
+    GetWorldPosFromMapPos = function(m, v)
+        if CONT[m] then return CONT[m], { x = -v.y * 1000, y = -v.x * 1000 } end
+    end,
+    GetMapInfo = function(m) local i = MAPS[m]; return i and { mapID = m, name = "map" .. m, mapType = i.mapType, parentMapID = i.parentMapID } end,
+    GetMapChildrenInfo = function(m) if m == 1414 then return { { mapID = 1438 }, { mapID = 1439 } } end return {} end,
+}
+
+local noop = function() end
+local function Region(extra)
+    local r = extra or {}
+    r.shown = true
+    function r:Show() self.shown = true end
+    function r:Hide() self.shown = false end
+    function r:IsShown() return self.shown end
+    function r:SetText(t) self.text = t end
+    function r:SetVertexColor(cr, cg, cb) self.rgb = { cr, cg, cb } end
+    function r:GetFont() return "Fonts\\FRIZQT__.TTF", 12 end
+    function r:IsMouseOver() return false end
+    function r:GetPoint() return "TOP", nil, "TOP", 0, 0 end
+    return setmetatable(r, { __index = function(_, k) if k:match("^%u") then return noop end end })
+end
+local wf, textures, fonts, buttons, eventsFrame
+function CreateFrame(kind, name)
+    local f = Region({ kind = kind, scripts = {} })
+    function f:SetScript(k, fn) self.scripts[k] = fn end
+    function f:RegisterEvent(e) if e == "ADDON_LOADED" then eventsFrame = self end end
+    function f:CreateTexture() local t = Region(); if self == wf then textures[#textures + 1] = t end; return t end
+    function f:CreateFontString() local t = Region(); if self == wf then fonts[#fonts + 1] = t end; return t end
+    function f:GetFontString() self.fs = self.fs or Region(); return self.fs end
+    if name == "WayfinderFrame" then wf = f end
+    if kind == "Button" then buttons[#buttons + 1] = f end
+    return f
+end
+UIParent = Region()
+local menu
+MenuUtil = { CreateContextMenu = function(owner, gen)
+    menu = {}
+    local root = { CreateTitle = noop, CreateDivider = noop }
+    function root:CreateRadio(label, _, pick) menu[#menu + 1] = { label = label, pick = pick } end
+    function root:CreateButton(label, pick) menu[#menu + 1] = { label = label, pick = pick } end
+    gen(owner, root)
+end }
+
+local function Gather(id, name, steps, extra)
+    local r = { id = id, name = name, mode = "gather", steps = steps }
+    for k, v in pairs(extra or {}) do r[k] = v end
+    return r
+end
+local RUNS = {
+    { id = "trainers", name = "Trainers", steps = { { id = "t1", map = 1439, x = 50, y = 50, title = "A trainer" } } },
+    Gather("dark", "Gather: Darkshore", {
+        { id = "d0", map = 1439, x = 25.0, y = 40.0, title = "Auberdine: the mailbox, to start" },  -- not a node
+        { id = "d1", map = 1439, x = 35.0, y = 40.0, title = "Peacebloom, Darkshore" },
+        { id = "d2", map = 1439, x = 45.0, y = 40.0, title = "Copper Vein, Darkshore" },  -- ore by its own name
+        { id = "d3", map = 1439, x = 55.0, y = 40.0, title = "Silverleaf, Darkshore" },
+    }),
+    Gather("mine", "Mine: Darkshore", {
+        { id = "m1", map = 1439, x = 45.0, y = 40.0, title = "Copper Vein, Darkshore" },  -- the same spot: once
+        { id = "m2", map = 1439, x = 65.0, y = 40.0, title = "Odd find, Darkshore", kind = "herb" },  -- its own kind
+    }),
+    Gather("tel", "Gather: Teldrassil", { { id = "t1", map = 1438, x = 30, y = 30, title = "Earthroot, Teldrassil" } }),
+    Gather("wood", "Lumber: Darkpine", { { id = "w1", map = 1439, x = 30, y = 40, title = "Darkpine, Darkshore" } },
+        { item = 1 }),
+}
+
+local ns
+local function Load()
+    textures, fonts, buttons, wf = {}, {}, {}, nil
+    ns = { RUNS = RUNS }
+    assert(loadfile(dir .. "/Tour.lua"))("Wayfinder", ns)
+    assert(loadfile(dir .. "/Wayfinder.lua"))("Wayfinder", ns)
+    eventsFrame.scripts.OnEvent(eventsFrame, "ADDON_LOADED", "Wayfinder")
+end
+local function Tick(dt) now = now + (dt or 0.1); wf.scripts.OnUpdate(wf, 1) end
+local function Fire(e) eventsFrame.scripts.OnEvent(eventsFrame, e) end
+local function Slash(s) SlashCmdList.WAYFINDER(s) end
+local function Title() return fonts[1].text end
+local function Arrow() return textures[2].rgb end
+local function Near(rgb, c) return rgb and math.abs(rgb[1] - c[1]) < 1e-6 and math.abs(rgb[2] - c[2]) < 1e-6 and math.abs(rgb[3] - c[3]) < 1e-6 end
+local function List()
+    chat = {}
+    Slash("list")
+    local out = {}
+    for _, m in ipairs(chat) do out[#out + 1] = m:match("%d+%. (.-) %- ") end
+    return out
+end
+local HERB, ORE = { 0.45, 0.85, 0.35 }, { 0.85, 0.5, 0.25 }
+
+-- The toggle and its saving -----------------------------------------------------------------------------------
+
+WayfinderDB = nil
+Load()
+local db = WayfinderDB
+Tick()
+check(db.mode == nil and Title() == "A trainer", "a new character starts on its runs")
+Slash("mode")
+check(db.mode == "quest" and db.modeBy["Chalice-Forever"] == "quest", "/wf mode: Quest mode, saved for this character")
+Slash("mode")
+check(db.mode == "gather" and db.modeBy["Chalice-Forever"] == "gather", "/wf mode again: Gather mode")
+Slash("mode quest"); check(db.mode == "quest", "/wf mode quest chooses it")
+Slash("mode off"); check(db.mode == nil and db.modeBy["Chalice-Forever"] == nil, "/wf mode off: back to the runs")
+Tick(); check(Title() == "A trainer", "and the run is where it was")
+Slash("mode gather")
+me = "Zulcalice"; Load()
+check(WayfinderDB.mode == nil, "another character keeps its own mode (none)")
+me = "Chalice"; Load()
+check(WayfinderDB.mode == "gather", "and this one's Gather mode survives a reload")
+
+-- the run name's menu offers both modes, and picking a run leaves the mode
+buttons[3].scripts.OnClick(buttons[3])
+local quest, run
+for _, e in ipairs(menu) do
+    if e.label:match("^Quest mode") then quest = e end
+    if e.label:match("^Trainers") then run = e end
+end
+check(quest and run, "the run menu lists Quest mode and the runs")
+quest.pick(); check(WayfinderDB.mode == "quest", "picking Quest mode in the menu switches to it")
+run.pick(); check(WayfinderDB.mode == nil and WayfinderDB.active == "trainers", "picking a run goes back to the runs")
+
+-- Gather mode: the zone's nodes, tinted by the next one ---------------------------------------------------------
+
+db = WayfinderDB
+Slash("mode gather"); Tick()
+local list = List()
+check(#list == 4, "four Darkshore nodes: no mailbox, no other zone, no lumber, one copper for two runs")
+check(list[1] == "Peacebloom, Darkshore" and list[2] == "Copper Vein, Darkshore", "nearest first from where you stand")
+check(Near(Arrow(), HERB), "the wisp is leaf green while a herb is next")
+player.x = 0.35; Tick(); Tick()  -- one tick moves on, the next shows it
+check(Title() == "Copper Vein, Darkshore", "passing the herb moves on to the vein")
+check(Near(Arrow(), ORE), "and the wisp turns copper for ore")
+player.x = 0.45; Tick(); Tick()
+check(Near(Arrow(), HERB), "Silverleaf next: green again")
+player.x = 0.55; Tick(); Tick(); player.x = 0.65; Tick(); Tick()
+check(Title() == "Odd find, Darkshore" or Title() == "Peacebloom, Darkshore", "it keeps moving on")
+local odd = false
+for _, t in ipairs(list) do if t == "Odd find, Darkshore" then odd = true end end
+check(odd, "a node in a Mine run that says it's a herb is kept, by its own kind")
+
+-- only the professions this character has, where the game says
+C_SkillInfo = { GetSkillLineInfoByID = function(id) if id == 182 then return { skillID = 182, rank = 50 } end end }
+player.x = 0.25
+Slash("mode gather"); Tick()
+list = List()
+local ore = false
+for _, t in ipairs(list) do if t:match("Vein") then ore = true end end
+check(#list == 3 and not ore, "a herbalist without mining gets no veins")
+C_SkillInfo = nil
+
+Slash("mode off"); Tick()
+check(Near(Arrow(), { 1, 1, 1 }), "off Gather mode the wisp has its own colour back")
+
+-- Quest mode: the quest log's places on this continent ---------------------------------------------------------
+
+local LOG = {
+    { title = "Darkshore", isHeader = true },
+    { questID = 101, title = "Bears" },
+    { questID = 102, title = "Crabs" },
+    { questID = 103, title = "Letter" },
+    { questID = 104, title = "Far away" },
+}
+local POIS = {
+    [1439] = { { questID = 101, x = 0.60, y = 0.40 }, { questID = 102, x = 0.26, y = 0.41 },
+               { questID = 999, x = 0.25, y = 0.40 }, { questID = 103, x = 0.24, y = 0.40, isQuestStart = true } },
+}
+C_QuestLog = {
+    GetNumQuestLogEntries = function() return #LOG, #LOG - 1 end,
+    GetInfo = function(i) return LOG[i] end,
+    GetQuestsOnMap = function(m) return POIS[m] or {} end,
+    GetNextWaypoint = function(id)
+        if id == 103 then return 1439, 0.30, 0.40 end
+        if id == 104 then return 1453, 0.50, 0.50 end
+    end,
+    ReadyForTurnIn = function(id) return id == 102 end,
+}
+player.x, player.y = 0.25, 0.40
+Slash("mode quest"); Tick()
+list = List()
+check(#list == 3, "three quests here: not the one on another continent, not one you don't have")
+check(list[1] == "Turn in: Crabs" and list[2] == "Letter" and list[3] == "Bears",
+    "nearest first, a finished quest as a turn-in, a quest with no pin by its next waypoint")
+check(Title() == "Turn in: Crabs", "the arrow points to the nearest")
+Tick(0.5)  -- you're within 20 yards of the crabs: reached on the last tick
+check(Title() == "Turn in: Crabs", "reaching a stop waits for the rebuild gap")
+Tick(2.5)
+check(Title() == "Letter", "then it's dropped and the walk worked out again from here")
+-- the quest log changes: a quest close by joins, after the gap
+table.insert(LOG, { questID = 105, title = "Nearby" })
+POIS[1439][#POIS[1439] + 1] = { questID = 105, x = 0.27, y = 0.40 }
+Fire("QUEST_LOG_UPDATE"); Tick(0.1)
+check(Title() == "Letter", "a quest log change waits for the gap")
+Tick(2.5)
+check(Title() == "Nearby", "then the new quest is on the walk, nearest first")
+Slash("next"); check(List()[1] == "Letter", "Next drops the stop and works the walk out again")
+
+-- Missing APIs and secret values ---------------------------------------------------------------------------------
+
+C_QuestLog = nil
+Slash("mode quest"); Tick()
+check(Title() == "No quests with a place on this continent", "no quest API: an empty walk, no error")
+C_QuestLog = { GetNumQuestLogEntries = function() return 1 end, GetInfo = function() return { questID = SECRET, title = SECRET } end }
+function issecretvalue(v) return v == SECRET end
+Slash("mode quest"); Tick()
+check(Title() == "No quests with a place on this continent", "a secret quest ID is skipped")
+C_QuestLog = { GetNumQuestLogEntries = function() error("not in combat") end }
+Slash("mode quest"); Tick()
+check(Title() == "No quests with a place on this continent", "an API that throws is caught")
+player.x = SECRET
+Slash("mode gather"); Tick(); Tick(3)
+check(Title() == "Working out the route", "a secret position: Gather mode waits for one")
+player.x = 0.25; Tick(3)
+check(Title() == "Peacebloom, Darkshore", "and builds once the position can be read")
+C_Map.GetMapChildrenInfo, C_Map.GetMapInfo = nil, nil
+Slash("mode quest"); Tick()
+check(true, "no map hierarchy API: no error")
+issecretvalue = nil
+return ok
