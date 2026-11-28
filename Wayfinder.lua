@@ -34,7 +34,7 @@ local GATHER_YARDS, GATHER_AHEAD = 30, 12          -- gather runs: a spot this c
 local TICK = 0.05
 
 local db
-local frame, arrow, shadow, title, learn, info, nextButton, runButton, catchButton, who
+local frame, arrow, shadow, title, learn, info, nextButton, runButton, catchButton, who, modeButton
 local motes = {}
 local pinned, trainerStep, lastSpot
 local Announce, CatchLine  -- defined below, used by Update
@@ -506,9 +506,16 @@ end
 -- Args:
 --   mode: "quest", "gather", or nil for the runs.
 --   quiet: true to switch without a word in chat.
+--- The mode button's label: the mode you're in, or "Modes" while you follow a run.
+local function ModeLabel()
+    if not modeButton then return end
+    modeButton:SetText(db.mode == "quest" and "Quest" or db.mode == "gather" and "Gather" or "Modes")
+end
+
 local function SetMode(mode, quiet)
     db.mode = LIVE[mode] and mode or nil
     db.modeBy[CharKey()] = db.mode
+    ModeLabel()
     reached, dirty, builtAt = {}, true, -math.huge
     if LIVE[mode] then LIVE[mode].steps, LIVE[mode].built = {}, false end  -- never show an old route
     Rebuild()
@@ -1319,6 +1326,20 @@ local function Build()
     runButton:SetPoint("TOP", info, "BOTTOM", 0, -27)
     catchButton = Button("", 250, CatchUp)
     catchButton:SetPoint("TOP", runButton, "BOTTOM", 0, -2)
+    -- the mode toggle, beside Next: left-click alternates Quest and Gather mode, right-click goes back to the runs
+    modeButton = Button("Modes", 80, function(_, button)
+        if button == "RightButton" then SetMode(nil) else ModeCommand("") end
+    end)
+    modeButton:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    modeButton:SetPoint("LEFT", nextButton, "RIGHT", 4, 0)
+    modeButton:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:AddLine("Left-click: switch between Quest and Gather mode", 1, 1, 1)
+        GameTooltip:AddLine("Right-click: back to your runs", 1, 1, 1)
+        GameTooltip:Show()
+    end)
+    modeButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    ModeLabel()
 
     local elapsed, queueAt = 0, 0
     frame:SetScript("OnUpdate", function(_, dt)

@@ -24,7 +24,7 @@
   works the walk out again when your quest log changes or you reach a stop.
 - **Gather mode: herbs and ore from where you stand.** `/wf mode` again walks the herb and ore spots Wayfinder knows
   in your zone, kept to the gathering professions the game shows you have, nearest first, and moves on as you pass them. The arrow
-  or wisp turns leaf green when a herb is next and copper when ore is next. `/wf mode off` goes back to your runs.
+  or wisp turns leaf green when a herb is next and copper when ore is next. `/wf mode off` goes back to your runs. Or use the button beside Next: left-click switches mode, right-click returns to your runs.
 - **Trainer runs that keep up with you.** Talk to the trainer near a step and Wayfinder saves where they really
   stand; close their window and it moves on to the next step.
 - **Your own routes.** `/wf way <x> <y> [title]` adds a waypoint on the map you're on to your own "My waypoints"

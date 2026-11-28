@@ -197,6 +197,17 @@ check(quest and run, "the run menu lists Quest mode and the runs")
 quest.pick(); check(WayfinderDB.mode == "quest", "picking Quest mode in the menu switches to it")
 run.pick(); check(WayfinderDB.mode == nil and WayfinderDB.active == "trainers", "picking a run goes back to the runs")
 
+-- the mode button beside Next: its label is the mode; left-click alternates Quest and Gather, right-click the runs
+local modeB
+for _, b in ipairs(buttons) do if b.text == "Modes" then modeB = b end end
+check(modeB, "a Modes button while you follow a run")
+modeB.scripts.OnClick(modeB, "LeftButton")
+check(WayfinderDB.mode == "quest" and modeB.text == "Quest", "left-click: Quest mode, and the button says so")
+modeB.scripts.OnClick(modeB, "LeftButton")
+check(WayfinderDB.mode == "gather" and modeB.text == "Gather", "left-click again: Gather mode")
+modeB.scripts.OnClick(modeB, "RightButton")
+check(WayfinderDB.mode == nil and modeB.text == "Modes", "right-click: back to your runs")
+
 -- Gather mode: the zone's nodes, tinted by the next one ---------------------------------------------------------
 
 db = WayfinderDB
