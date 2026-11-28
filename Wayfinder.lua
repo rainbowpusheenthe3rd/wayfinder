@@ -30,7 +30,7 @@ local SIZE = 84
 local FRAMES, COLS = 64, 8                         -- the sprite sheets: COLS x COLS frames
 local ARRIVE_YARDS = 6
 local TRAINER_YARDS = 150                          -- a trainer this close to a step is that step's trainer
-local GATHER_YARDS, GATHER_AHEAD = 30, 12          -- gather runs: a spot this close is done; look this far ahead
+local GATHER_YARDS, GATHER_AHEAD = 80, 12          -- gather: a spot this close is done (80, not 30: from there the minimap shows whether a herb or vein has spawned, 28 Nov); look this far ahead
 local TICK = 0.05
 
 local db

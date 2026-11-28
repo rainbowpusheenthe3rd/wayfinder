@@ -16,7 +16,7 @@
 - **Night elves follow a wisp.** A glowing wisp with motes circling it leads the way instead of the arrow;
   `/wf wisp` switches between the two for any race.
 - **The game's own marker too.** Each step sets Blizzard's map pin, so the in-world marker shows where you're going.
-- **Gathering loops that move on by themselves.** On a gather run, passing within 30 yards of the current spot, or
+- **Gathering loops that move on by themselves.** On a gather run, passing within 80 yards of the current spot, or
   any of the next 12, moves you on, and the end loops back to the start.
 - **Quest mode: the shortest walk through your quests.** `/wf mode` (or the run menu) takes every quest in your log
   with a place on this continent and orders them as the shortest walk from where you stand, worked out in game

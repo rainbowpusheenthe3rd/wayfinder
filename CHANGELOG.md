@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Gather mode and gather runs count a spot as visited from 80 yards, not 30: close enough to see on the minimap whether anything has spawned there, so empty spots no longer pull you on long detours.
+
 ## 0.2.1 (2026-11-28)
 
 - Gather mode knows every zone: it reads nodes-only lists of herb and ore spots (kept out of the run menu) as well as the gather runs, and tours the 60 spots nearest you.
