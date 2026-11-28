@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Gather mode knows every zone: it reads nodes-only lists of herb and ore spots (kept out of the run menu) as well as the gather runs, and tours the 60 spots nearest you.
+- Gather mode works out world positions only for your zone's spots, so thousands of known spots cost nothing elsewhere.
+
 ## 0.2.0 (2026-11-28)
 
 - Quest mode (`/wf mode`, or the run menu): your quests on this continent as the shortest walk from where you stand (nearest neighbour, then 2-opt), worked out again when the quest log changes or you reach a stop.

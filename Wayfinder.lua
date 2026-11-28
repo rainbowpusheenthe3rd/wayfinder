@@ -176,7 +176,8 @@ local function Runs()
     if db.catchup and #db.catchup.steps > 0 then out[1] = db.catchup end
     local me = UnitName("player")
     for _, r in ipairs(ns.RUNS or {}) do
-        if not r.char or r.char == me then out[#out + 1] = r end  -- another character's run isn't offered here
+        -- another character's run isn't offered here, nor a nodes-only list (Gather mode's spots, not a run)
+        if (not r.char or r.char == me) and not r.nodes then out[#out + 1] = r end
     end
     if #db.custom.steps > 0 then out[#out + 1] = db.custom end
     return out
@@ -376,6 +377,8 @@ local function SetTour(run, start, stops)
     lastSpot = nil
 end
 
+local GATHER_NEAR = 60  -- Gather mode tours this many of the zone's spots, the nearest to you
+
 --- Gather mode: the herb and ore spots known in your zone.
 -- Args:
 --   run: the live gather run.
@@ -392,16 +395,25 @@ local function BuildGather(run)
                 local kind = s.x and s.map and (not s.faction or s.faction == faction) and NodeKind(s, r)
                 if kind and (not has or has[kind]) then
                     if zoneOf[s.map] == nil then zoneOf[s.map] = MapOfType(s.map, MAP_ZONE) or s.map end
-                    local key = ("%d:%.1f:%.1f"):format(s.map, s.x, s.y)
-                    local c, wx, wy = World(s.map, s.x / 100, s.y / 100)
-                    if zoneOf[s.map] == zone and not seenKey[key] and c == pc then
+                    -- the zone first: world positions only for this zone's spots (there are thousands in all)
+                    local key = zoneOf[s.map] == zone and ("%d:%.1f:%.1f"):format(s.map, s.x, s.y)
+                    if key and not seenKey[key] then
                         seenKey[key] = true
-                        stops[#stops + 1] = { x = wx, y = wy, step = { id = "g-" .. key, map = s.map, x = s.x, y = s.y,
-                            title = s.title, kind = kind } }
+                        local c, wx, wy = World(s.map, s.x / 100, s.y / 100)
+                        if c == pc then
+                            stops[#stops + 1] = { x = wx, y = wy, step = { id = "g-" .. key, map = s.map, x = s.x,
+                                y = s.y, title = s.title, kind = kind } }
+                        end
                     end
                 end
             end
         end
+    end
+    -- the GATHER_NEAR spots nearest you: a zone holds hundreds, and the tour is worked out in one frame
+    if #stops > GATHER_NEAR then
+        for _, st in ipairs(stops) do st.d = (st.x - px) ^ 2 + (st.y - py) ^ 2 end
+        table.sort(stops, function(a, b) return a.d < b.d end)
+        for i = #stops, GATHER_NEAR + 1, -1 do stops[i] = nil end
     end
     run.zone, run.filter = zone and MapName(zone), has
     SetTour(run, { x = px, y = py }, stops)

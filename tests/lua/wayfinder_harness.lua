@@ -283,6 +283,22 @@ Tick(2.5)
 check(Title() == "Nearby", "then the new quest is on the walk, nearest first")
 Slash("next"); check(List()[1] == "Letter", "Next drops the stop and works the walk out again")
 
+-- A nodes-only list: Gather mode tours its spots (the 60 nearest), the run menu never offers it ----------------
+
+local many = {}
+for i = 1, 80 do many[i] = { id = "n" .. i, map = 1439, x = 20 + (i % 10) * 6, y = 20 + math.floor(i / 10) * 6, title = "Peacebloom" } end
+RUNS[#RUNS + 1] = { id = "nodes-1439", name = "Nodes: map 1439", mode = "gather", nodes = true, steps = many }
+player.x = 0.25
+Slash("mode gather"); Tick(); Tick(3)
+local tour = List()
+check(#tour == 60, "80 known spots: the 60 nearest make the tour (" .. #tour .. ")")
+buttons[3].scripts.OnClick(buttons[3])
+local offered = false
+for _, e in ipairs(menu) do if e.label:match("^Nodes") then offered = true end end
+check(not offered, "the nodes-only list isn't offered as a run")
+table.remove(RUNS)
+Slash("mode off")
+
 -- Missing APIs and secret values ---------------------------------------------------------------------------------
 
 C_QuestLog = nil
