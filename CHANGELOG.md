@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.1 (2026-11-28)
 
 - Gather mode knows every zone: it reads nodes-only lists of herb and ore spots (kept out of the run menu) as well as the gather runs, and tours the 60 spots nearest you.
 - Gather mode works out world positions only for your zone's spots, so thousands of known spots cost nothing elsewhere.
