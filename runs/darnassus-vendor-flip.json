@@ -3,39 +3,29 @@
   "game": "forever",
   "order": 28,
   "name": "Darnassus: vendor to AH",
-  "about": "Buy from two Craftsmen's Terrace vendors and post at the Darnassus auction house. Checked against the Alliance AH (house 119) snapshot of 29 Nov 19:22: Hot Spices cheapest 1s 44c with 642 listed, Soothing Spices 2s 50c (96 listed), Dust of Decay 1s 00c (59 listed). Margins after the 5% cut: about 1s, 93c and 75c each. Buy sizes are kept small because the spices queue is long. Mythrin'dir's spices cost 2c more than Fyldan's, and every Darnassus vial sells on the AH for less than it costs, so skip them. Vendor wares and coordinates are from Warcraft Wiki. Fix any step with /wf here.",
+  "about": "Buy from two Darnassus vendors and post at the Darnassus auction house. Checked against the Alliance AH (house 119) snapshot of 29 Nov 19:22: Hot Spices cheapest 1s 44c with 642 listed, Soothing Spices 2s 50c (96 listed), Dust of Decay 1s 00c (59 listed). Margins after the 5% cut: about 1s, 93c and 75c each. Buy sizes are kept small because the spices queue is long. Mythrin'dir's spices cost 2c more than Fyldan's, and every Darnassus vial sells on the AH for less than it costs, so skip them. Vendor wares are from Warcraft Wiki; the vendors' coordinates are wow-professions.com's WoW Forever pins (the wiki's are the modern map's). The auction house has no checked Forever coordinates, so that step uses your map pin: pin it once, or /wf here at the AH. Fix any step with /wf here.",
   "steps": [
     {
       "id": "darn-fyldan",
       "map": 1457,
-      "x": 49.6,
-      "y": 36.6,
+      "x": 48.5,
+      "y": 21.5,
       "title": "Fyldan (Cooking Supplies), Craftsmen's Terrace",
       "note": "Buy 40 Hot Spices (2 stacks, 36c each) and 10 Soothing Spices (1s 44c each)"
     },
     {
       "id": "darn-mythrindir",
       "map": 1457,
-      "x": 58.1,
-      "y": 34.2,
-      "title": "Mythrin'dir (Trade Supplies), Craftsmen's Terrace",
+      "x": 61.0,
+      "y": 18.2,
+      "title": "Mythrin'dir (Trade Supplies)",
       "note": "Buy 10 Dust of Decay (about 19c each). Skip his spices and vials"
     },
     {
       "id": "darn-auction",
       "map": 1457,
-      "x": 55.0,
-      "y": 58.5,
       "title": "Auction House, Tradesmen's Terrace",
-      "note": "Post 1c under the cheapest you see. On 29 Nov that was Hot Spices 1s 43c in stacks of 20, Soothing Spices 2s 49c, Dust of Decay 99c. If spices fall below 50c, hold them"
-    },
-    {
-      "id": "darn-mail",
-      "map": 1457,
-      "x": 57.2,
-      "y": 57.0,
-      "title": "Mailbox outside the auction house",
-      "note": "Collect your Hot Spices sale money while you're here"
+      "note": "Post 1c under the cheapest you see. On 29 Nov that was Hot Spices 1s 43c in stacks of 20, Soothing Spices 2s 49c, Dust of Decay 99c. If spices fall below 50c, hold them. Then collect your Hot Spices money at the mailbox outside"
     }
   ]
 }
