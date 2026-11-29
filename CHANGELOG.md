@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- A Darnassus run, "Darnassus: vendor to AH": Hot Spices and Soothing Spices from Fyldan, Dust of Decay from Mythrin'dir, then the auction house and its mailbox, with how many to buy and what to post at.
+
 ## 0.2.2 (2026-11-28)
 
 - Gather mode and gather runs count a spot as visited from 80 yards, not 30: close enough to see on the minimap whether anything has spawned there, so empty spots no longer pull you on long detours.
