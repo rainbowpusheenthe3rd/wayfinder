@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Wayfinder folds: the small - button at its top right (or /wf fold) tucks away the lines and buttons under the title, leaving the arrow and where it points; + unfolds it. It stays folded across reloads.
 - A Darnassus run, "Darnassus: vendor to AH": Hot Spices and Soothing Spices from Fyldan, Dust of Decay from Mythrin'dir, then the auction house and its mailbox, with how many to buy and what to post at.
 
 ## 0.2.2 (2026-11-28)

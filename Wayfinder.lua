@@ -1246,11 +1246,12 @@ local function Fit(b)
     local w = fs and fs.GetStringWidth and fs:GetStringWidth()
     if w then b:SetWidth(math.max(MIN_W, math.ceil(w) + 2 * PAD)) end
 end
-local function Button(label, width, onClick)
+local function Button(label, width, onClick, fixed)
     local b = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
     b:SetSize(width, 20)
     local setText = b.SetText
-    b.SetText = function(self, text) setText(self, text); Fit(self) end  -- every new label refits the button
+    -- every new label refits the button, unless its width is fixed (the fold button)
+    b.SetText = function(self, text) setText(self, text); if not fixed then Fit(self) end end
     b:SetText(label)
     b:SetScript("OnClick", onClick)
     for _, r in ipairs({ b:GetRegions() }) do
@@ -1269,6 +1270,17 @@ function Chrome(on)  -- everything to full while the mouse is on Wayfinder, back
     for _, t in ipairs(soft) do t:SetAlpha(on and 1 or SOFT) end
     for _, t in ipairs(plain) do t:SetAlpha(on and 1 or REST_TEXT) end
 end
+
+-- Folding (30 Nov 2026, Luke: "making wayfinder collapsible"): the fold button at the top right, or /wf fold,
+-- tucks away the lines and buttons under the title, leaving the arrow and where it points; remembered in db.folded.
+local folds, foldButton = {}, nil
+local function Fold(on)
+    db.folded = on and true or nil
+    for _, r in ipairs(folds) do if on then r:Hide() else r:Show() end end
+    if frame then frame:SetHeight(on and SIZE + 24 or SIZE + 114) end
+    if foldButton then foldButton:SetText(on and "+" or "-") end
+end
+ns.Fold = Fold
 
 local function Build()
     frame = CreateFrame("Frame", "WayfinderFrame", UIParent)
@@ -1353,6 +1365,17 @@ local function Build()
     modeButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
     ModeLabel()
 
+    folds = { learn, info, back, nextButton, runButton, catchButton, modeButton }
+    foldButton = Button("-", 20, function() Fold(not db.folded) end, true)
+    foldButton:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
+    foldButton:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:AddLine(db.folded and "Unfold: show the steps and buttons" or "Fold: just the arrow and the title", 1, 1, 1)
+        GameTooltip:Show()
+    end)
+    foldButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    Fold(db.folded)
+
     local elapsed, queueAt = 0, 0
     frame:SetScript("OnUpdate", function(_, dt)
         elapsed = elapsed + dt
@@ -1412,11 +1435,12 @@ SlashCmdList.WAYFINDER = function(msg)
         db.voice = (db.voice == nil and "peon") or (db.voice == "peon" and "peasant") or nil
         Print("worker voice: " .. (db.voice or "your race's"))
         Voice("what")
+    elseif cmd == "fold" then Fold(not db.folded)
     elseif cmd == "hide" then db.hidden = true; frame:Hide()
     elseif cmd == "show" then db.hidden = false; frame:Show()
     else
         Print("Back, Next, and the run name switches runs. Talk to the trainer and close the window: it moves on.")
-        Print("/wf list | here (this step is where I stand) | way <x> <y> [title] | restart | sound | voice | hide | show. Drag to move.")
+        Print("/wf list | here (this step is where I stand) | way <x> <y> [title] | restart | sound | voice | fold | hide | show. Drag to move.")
         Print("/wf mode: Quest mode (your quests, shortest walk) and Gather mode (herbs and ore) in turn; /wf mode off for your runs.")
     end
 end

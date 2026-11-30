@@ -319,5 +319,19 @@ check(Title() == "Peacebloom, Darkshore", "and builds once the position can be r
 C_Map.GetMapChildrenInfo, C_Map.GetMapInfo = nil, nil
 Slash("mode quest"); Tick()
 check(true, "no map hierarchy API: no error")
+-- folding: the fold button and /wf fold hide the lines and buttons under the title, and unfold them again
+local fold
+for _, b in ipairs(buttons) do if b.text == "-" then fold = b end end
+check(fold, "a fold button, showing -")
+function wf:SetHeight(h) self.h = h end
+local folded = {}
+for _, b in ipairs(buttons) do if b ~= fold and b.text and b.text ~= "" then folded[#folded + 1] = b end end
+fold.scripts.OnClick(fold)
+check(fold.text == "+" and wf.h == 84 + 24 and fonts[1].shown, "folded: + to unfold, a short frame, the title still shown")
+local hidden = true
+for _, b in ipairs(folded) do hidden = hidden and not b.shown end
+check(hidden and not fonts[2].shown and not fonts[3].shown, "folded: the buttons and the lines under the title are hidden")
+Slash("fold")
+check(fold.text == "-" and folded[1].shown and fonts[2].shown, "/wf fold unfolds it again")
 issecretvalue = nil
 return ok
