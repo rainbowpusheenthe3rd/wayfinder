@@ -384,4 +384,18 @@ C_Map.GetMapInfo = C_Map.GetMapInfo or function() end  -- taken away by the miss
 Slash("mode gather"); Slash("mode")
 check(WayfinderDB.mode == "quest", "no today runs: the toggle goes from Gather back round to Quest")
 Slash("mode off")
+-- a today run's quest step with no coordinates is found live from the game's quest pin, or its next waypoint
+local QTODAY = { { id = "today-fun", name = "Today: fun", today = true, steps = {
+    { id = "q777", map = 1439, title = "A quest with no place" }, { id = "q778", map = 1439, title = "Waypoint only" } } } }
+local realQ = C_QuestLog
+C_QuestLog = setmetatable({
+    GetQuestsOnMap = function(m) if m == 1439 then return { { questID = 777, x = 0.42, y = 0.37 } } end return {} end,
+    GetNextWaypoint = function(id) if id == 778 then return 1439, 0.5, 0.25 end end,
+}, { __index = realQ })
+Load(QTODAY, "day3")
+chat = {}
+Slash("list")
+check(chat[1] and chat[1]:find("42.0, 37.0", 1, true), "a quest step with no place points at its quest pin: " .. tostring(chat[1]))
+check(chat[2] and chat[2]:find("50.0, 25.0", 1, true), "or at the game's next waypoint: " .. tostring(chat[2]))
+C_QuestLog = realQ
 return ok

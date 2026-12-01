@@ -193,7 +193,40 @@ local function ActiveRun()
     return runs[1]
 end
 
--- the run's steps for this character's faction, with saved fixes applied
+-- A quest step with no coordinates (a today run written before its quest's place was saved) is found live, as
+-- Quest mode finds quests: the quest's pin on the step's own map, then the game's next waypoint for it. Without
+-- this the arrow had nothing to point at and Wayfinder looked switched off (1 Dec 2026). Looked up again every
+-- few seconds, as Steps runs every frame.
+local QUEST_PLACE_GAP = 5
+local questPlace = {}
+
+--- Where a quest points now, or nil.
+-- Args:
+--   id: the quest id.
+--   map: the map to look on first (the step's own).
+-- Returns:
+--   map, x, y in map percent, or nothing.
+local function QuestPlace(id, map)
+    local c = questPlace[id]
+    if c and GetTime() - c.at < QUEST_PLACE_GAP then return c.map, c.x, c.y end
+    local Q, w = C_QuestLog, nil
+    local pois = Q and map and Call(Q.GetQuestsOnMap, map)
+    for _, p in ipairs(type(pois) == "table" and pois or {}) do
+        if p.questID == id and not p.isQuestStart and p.x and p.y and not (Secret(p.x) or Secret(p.y)) then
+            w = { map = map, x = p.x, y = p.y }
+            break
+        end
+    end
+    if not w and Q then
+        local m, x, y = Call(Q.GetNextWaypoint, id)
+        if m and x and y and not (Secret(m) or Secret(x) or Secret(y)) then w = { map = m, x = x, y = y } end
+    end
+    questPlace[id] = { at = GetTime(), map = w and w.map, x = w and w.x * 100, y = w and w.y * 100 }
+    if w then return w.map, w.x * 100, w.y * 100 end
+end
+
+-- the run's steps for this character's faction, with saved fixes applied, and live places for quest steps
+-- that came without coordinates
 local function Steps(run)
     local faction = UnitFactionGroup("player")
     local fixes = db.fixes[run.id] or {}
@@ -201,7 +234,16 @@ local function Steps(run)
     for _, s in ipairs(run.steps) do
         if not s.faction or s.faction == faction then
             local f = fixes[s.id]
-            out[#out + 1] = f and setmetatable({ map = f.map, x = f.x, y = f.y }, { __index = s }) or s
+            local qid = not f and not s.x and tonumber((s.id or ""):match("^q(%d+)$"))
+            local m, x, y
+            if qid then m, x, y = QuestPlace(qid, s.map) end
+            if f then
+                out[#out + 1] = setmetatable({ map = f.map, x = f.x, y = f.y }, { __index = s })
+            elseif x then
+                out[#out + 1] = setmetatable({ map = m, x = x, y = y }, { __index = s })
+            else
+                out[#out + 1] = s
+            end
         end
     end
     return out
