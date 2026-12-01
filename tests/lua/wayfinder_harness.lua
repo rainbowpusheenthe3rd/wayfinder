@@ -362,7 +362,26 @@ Load(TODAY, "day1")
 check(WayfinderDB.active == "trainers" and WayfinderDB.at["today-fun"] == "f2", "the same day's route: your choice and progress kept")
 Load(TODAY, "day2")
 check(WayfinderDB.active == "today-fun" and WayfinderDB.at["today-fun"] == nil, "the next day's route: switched again, from the start")
+-- the mode button goes round Quest, Gather, Fun and Vendor; Fun and Vendor pick today's runs
+Tick()
+local funB
+for _, b in ipairs(buttons) do if b.text == "Fun" then funB = b end end
+check(funB, "on the fun run the mode button says Fun")
+funB.scripts.OnClick(funB, "LeftButton")
+check(WayfinderDB.active == "today-vendor" and WayfinderDB.mode == nil and funB.text == "Vendor", "left-click: Vendor")
+funB.scripts.OnClick(funB, "LeftButton")
+check(WayfinderDB.mode == "quest" and funB.text == "Quest", "left-click again: round to Quest")
+Slash("mode fun")
+check(WayfinderDB.active == "today-fun" and WayfinderDB.mode == nil and funB.text == "Fun", "/wf mode fun picks the fun run")
 Load()
 Tick()
 check(WayfinderDB.active == "trainers" and Title() == "A trainer", "no Today.lua: back to the runs there are")
+chat = {}
+Slash("mode vendor")
+check(WayfinderDB.active == "trainers" and chat[1] and chat[1]:find("No vendor run yet", 1, true),
+    "no today runs: /wf mode vendor says so and stays put")
+C_Map.GetMapInfo = C_Map.GetMapInfo or function() end  -- taken away by the missing-API checks above
+Slash("mode gather"); Slash("mode")
+check(WayfinderDB.mode == "quest", "no today runs: the toggle goes from Gather back round to Quest")
+Slash("mode off")
 return ok

@@ -514,17 +514,45 @@ local function ReachQuest(step)
     dirty = true
 end
 
---- Switch mode for this character, saved per character.
+-- the mode toggle goes round these four: two live modes, then today's two runs (tools/today.py writes them)
+local MODE_ORDER = { "quest", "gather", "fun", "vendor" }
+local MODE_LABEL = { quest = "Quest", gather = "Gather", fun = "Fun", vendor = "Vendor" }
+local TODAY_RUN = { fun = "today-fun", vendor = "today-vendor" }
+
+--- Whether a run with this id is offered to this character now.
 -- Args:
---   mode: "quest", "gather", or nil for the runs.
---   quiet: true to switch without a word in chat.
---- The mode button's label: the mode you're in, or "Modes" while you follow a run.
-local function ModeLabel()
-    if not modeButton then return end
-    modeButton:SetText(db.mode == "quest" and "Quest" or db.mode == "gather" and "Gather" or "Modes")
+--   id: the run id.
+-- Returns:
+--   true if it is.
+local function HasRun(id)
+    for _, r in ipairs(Runs()) do if r.id == id then return true end end
+    return false
 end
 
+--- The toggle's mode now: a live mode, "fun" or "vendor" while you follow that today run, or nil.
+local function CurrentMode()
+    if db.mode then return db.mode end
+    for mode, id in pairs(TODAY_RUN) do if db.active == id then return mode end end
+end
+
+--- The mode button's label: the mode you're in, or "Modes" while you follow another run.
+local function ModeLabel()
+    if not modeButton then return end
+    modeButton:SetText(MODE_LABEL[CurrentMode()] or "Modes")
+end
+
+--- Switch mode for this character, saved per character.
+-- Args:
+--   mode: "quest", "gather", "fun", "vendor", or nil for the runs.
+--   quiet: true to switch without a word in chat.
 local function SetMode(mode, quiet)
+    if TODAY_RUN[mode] then
+        if not HasRun(TODAY_RUN[mode]) then
+            return Print(("No %s run yet: it's written while the game is closed, after you log out."):format(
+                MODE_LABEL[mode]:lower()))
+        end
+        db.active = TODAY_RUN[mode]
+    end
     db.mode = LIVE[mode] and mode or nil
     db.modeBy[CharKey()] = db.mode
     ModeLabel()
@@ -536,19 +564,30 @@ local function SetMode(mode, quiet)
         Print("Quest mode: the shortest walk through your quests from where you stand, by distance, not quest order.")
     elseif db.mode == "gather" then
         Print("Gather mode: the herb and ore spots near you, nearest first. Green is a herb, copper is ore.")
+    elseif mode == "fun" then
+        Print("Fun run: today's quests picked for fun, in the order to do them.")
+    elseif mode == "vendor" then
+        Print("Vendor run: buy from the Darnassus vendors, then post at the auction house.")
     else
         Print("Back to your runs.")
     end
     Announce()
 end
 
---- /wf mode [quest|gather|off]: alternate Quest and Gather mode, or choose one, or go back to the runs.
+--- /wf mode [quest|gather|fun|vendor|off]: go round Quest, Gather, Fun and Vendor (skipping a today run not
+--- written yet), or choose one, or go back to the runs.
 -- Args:
 --   arg: the word after /wf mode, lower case.
 local function ModeCommand(arg)
-    if arg == "quest" or arg == "gather" then return SetMode(arg) end
+    if MODE_LABEL[arg] then return SetMode(arg) end
     if arg == "off" or arg == "runs" then return SetMode(nil) end
-    SetMode(db.mode == "quest" and "gather" or "quest")
+    local now = CurrentMode()
+    local at = 0
+    for i, m in ipairs(MODE_ORDER) do if m == now then at = i end end
+    for k = 1, #MODE_ORDER do
+        local m = MODE_ORDER[(at + k - 1) % #MODE_ORDER + 1]
+        if not TODAY_RUN[m] or HasRun(TODAY_RUN[m]) then return SetMode(m) end
+    end
 end
 
 -- Display ---------------------------------------------------------------------------------------------------
@@ -633,6 +672,7 @@ local function Update()
     local over = frame:IsMouseOver()
     frame:SetAlpha(over and HOVER_ALPHA or (Wisp() and WISP_ALPHA or ALPHA))
     Chrome(over)
+    ModeLabel()  -- a run picked from the menu or with the run name can be Fun or Vendor
     local step, n, total, run = Current()
     Tint(run and run.live == "gather" and step and KIND_COLOUR[step.kind] or nil)
     if not run then
@@ -1350,7 +1390,7 @@ local function Build()
     runButton:SetPoint("TOP", info, "BOTTOM", 0, -27)
     catchButton = Button("", 250, CatchUp)
     catchButton:SetPoint("TOP", runButton, "BOTTOM", 0, -2)
-    -- the mode toggle, beside Next: left-click alternates Quest and Gather mode, right-click goes back to the runs
+    -- the mode toggle, beside Next: left-click goes round Quest, Gather, Fun and Vendor, right-click goes back to the runs
     modeButton = Button("Modes", 80, function(_, button)
         if button == "RightButton" then SetMode(nil) else ModeCommand("") end
     end)
@@ -1358,7 +1398,7 @@ local function Build()
     modeButton:SetPoint("LEFT", nextButton, "RIGHT", 4, 0)
     modeButton:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:AddLine("Left-click: switch between Quest and Gather mode", 1, 1, 1)
+        GameTooltip:AddLine("Left-click: Quest, Gather, Fun, Vendor in turn", 1, 1, 1)
         GameTooltip:AddLine("Right-click: back to your runs", 1, 1, 1)
         GameTooltip:Show()
     end)
@@ -1441,7 +1481,7 @@ SlashCmdList.WAYFINDER = function(msg)
     else
         Print("Back, Next, and the run name switches runs. Talk to the trainer and close the window: it moves on.")
         Print("/wf list | here (this step is where I stand) | way <x> <y> [title] | restart | sound | voice | fold | hide | show. Drag to move.")
-        Print("/wf mode: Quest mode (your quests, shortest walk) and Gather mode (herbs and ore) in turn; /wf mode off for your runs.")
+        Print("/wf mode: Quest (your quests, shortest walk), Gather (herbs and ore), Fun and Vendor (today's runs) in turn; /wf mode fun, or off for your runs.")
     end
 end
 

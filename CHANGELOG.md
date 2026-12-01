@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The mode button now goes round four: Quest, Gather, Fun and Vendor. Fun and Vendor pick today's two runs, and are skipped until they have been written; /wf mode fun and /wf mode vendor choose them. The button says Fun or Vendor whenever you are on one of those runs, however you picked it.
 - Today's routes: after each logout, tools/today.py writes Today.lua with two runs at the top of the list. "Today: fun" is picked from your quest log by Claude Code (run headless, web lookups only) with each quest's place from the game's own map pins, saved by ProfessionLedger. "Today: vendor to AH" buys from Darnassus vendors what sells clearly dearer at the Darnassus auction house and moves there daily. Each new fun route is switched to once at login; your /wf here fixes carry over. A scheduled task runs it every 15 minutes while WoW is closed; Today.lua is a new file, so restart the client once.
 - Wayfinder folds: the small - button at its top right (or /wf fold) tucks away the lines and buttons under the title, leaving the arrow and where it points; + unfolds it. It stays folded across reloads.
 - A Darnassus run, "Darnassus: vendor to AH": Hot Spices and Soothing Spices from Fyldan, Dust of Decay from Mythrin'dir, then the auction house and its mailbox, with how many to buy and what to post at.
