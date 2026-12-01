@@ -1491,7 +1491,25 @@ events:SetScript("OnEvent", function(_, event, name)
                 end
             end
         end
+        -- today's runs (Today.lua, written by tools/today.py after each logout): a new day's route is switched to
+        -- once per character, out of Quest or Gather mode, and started from its first step
+        db.todayBy = db.todayBy or {}
+        local today = ns.TODAY
+        if today and today.stamp and today.start and db.todayBy[me] ~= today.stamp then
+            for _, r in ipairs(ns.RUNS or {}) do
+                -- progress restarts; your /wf here fixes stay, as step ids (a vendor, the AH, a quest) carry over
+                if r.today and (not r.char or r.char == me) then db.at[r.id] = nil end
+            end
+            for _, r in ipairs(ns.RUNS or {}) do
+                if r.id == today.start and (not r.char or r.char == me) then
+                    db.todayBy[me], db.active, db.activeBy[me] = today.stamp, r.id, r.id
+                    db.mode, db.modeBy[CharKey()] = nil, nil
+                    ns.todayNew = r.name
+                end
+            end
+        end
         Build()
+        if ns.todayNew then Print("Today's routes are ready: " .. ns.todayNew .. ". Click the run name for the others.") end
         Announce()
     elseif not db then
         return

@@ -144,9 +144,15 @@ local RUNS = {
 }
 
 local ns
-local function Load()
+local function Load(today, stamp)
     textures, fonts, buttons, wf = {}, {}, {}, nil
     ns = { RUNS = RUNS }
+    if today then  -- as Today.lua does: today's runs first, and the stamp of this day's route
+        ns.RUNS = {}
+        for _, r in ipairs(today) do ns.RUNS[#ns.RUNS + 1] = r end
+        for _, r in ipairs(RUNS) do ns.RUNS[#ns.RUNS + 1] = r end
+        ns.TODAY = { stamp = stamp, start = "today-fun" }
+    end
     assert(loadfile(dir .. "/Tour.lua"))("Wayfinder", ns)
     assert(loadfile(dir .. "/Wayfinder.lua"))("Wayfinder", ns)
     eventsFrame.scripts.OnEvent(eventsFrame, "ADDON_LOADED", "Wayfinder")
@@ -334,4 +340,29 @@ check(hidden and not fonts[2].shown and not fonts[3].shown, "folded: the buttons
 Slash("fold")
 check(fold.text == "-" and folded[1].shown and fonts[2].shown, "/wf fold unfolds it again")
 issecretvalue = nil
+-- today's runs: a new day's route is switched to once, out of Quest mode, from its first step; the same day's
+-- route leaves your own choice alone after a /reload
+local TODAY = {
+    { id = "today-fun", name = "Today: fun", today = true, steps = {
+        { id = "f1", map = 1439, x = 40, y = 40, title = "Fun one" }, { id = "f2", map = 1439, x = 60, y = 40, title = "Fun two" } } },
+    { id = "today-vendor", name = "Today: vendor to AH", today = true, steps = {
+        { id = "v1", map = 1457, x = 48.5, y = 21.5, title = "Fyldan" } } },
+}
+Slash("mode quest")
+chat = {}
+Load(TODAY, "day1")
+db = WayfinderDB
+check(db.active == "today-fun" and db.mode == nil, "a new day's route: switched to the fun run, out of Quest mode")
+local said = false
+for _, m in ipairs(chat) do said = said or (m:find("Today's routes are ready: Today: fun", 1, true) ~= nil) end
+check(said, "and says so in chat")
+db.at["today-fun"] = "f2"
+db.active, db.activeBy[me] = "trainers", "trainers"
+Load(TODAY, "day1")
+check(WayfinderDB.active == "trainers" and WayfinderDB.at["today-fun"] == "f2", "the same day's route: your choice and progress kept")
+Load(TODAY, "day2")
+check(WayfinderDB.active == "today-fun" and WayfinderDB.at["today-fun"] == nil, "the next day's route: switched again, from the start")
+Load()
+Tick()
+check(WayfinderDB.active == "trainers" and Title() == "A trainer", "no Today.lua: back to the runs there are")
 return ok

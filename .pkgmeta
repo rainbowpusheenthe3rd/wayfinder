@@ -6,3 +6,4 @@ ignore:
   - docs
   - README.md
   - RESEARCH.md
+  - data

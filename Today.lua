@@ -1,0 +1,3 @@
+-- Today's runs: a fun route from your quest log and a vendor-to-AH route, written by tools/today.py after each
+-- logout. Empty until it has run; Wayfinder works the same without them.
+local _, ns = ...
