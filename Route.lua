@@ -1051,3 +1051,54 @@ ns.RUNS = {
         ["id"] = "auberdine",
     },
 }
+-- run gaxim-ng5 (begin)
+do
+    local r = {
+        ["game"] = "forever",
+        ["order"] = 1,
+        ["name"] = "Gaxim's NG-5: explosives for Windshear",
+        ["about"] = "Gaxim Rustfizzle's chain from his camp southwest of Windshear Crag (Stonetalon): An Old Colleague (1072), Ineptitude + Chemicals = Fun (1073, 1074), A Scroll from Mauren (1075), Devils in Westfall (1076), Special Delivery for Gaxim (1077). It ends with NG-5 and Collin Mauren's spell made into a remote explosive to distract the Venture Co. goblins. Wowhead and Warcraft Wiki publish no map coordinates for these NPCs, so every step is found live from the quest's own pin while the quest is in your log; a step for a quest you don't have yet stays blank until you pick it up. Fix any step with /wf here, or skip with /wf next.",
+        ["steps"] = {
+            {
+                ["id"] = "q1072",
+                ["map"] = 1455,
+                ["title"] = "Lomac Gearstrip, Tinker Town, Ironforge",
+                ["note"] = "An Old Colleague: speak to Lomac. Bring the potions for the next quest with you",
+            },
+            {
+                ["id"] = "q1073",
+                ["map"] = 1455,
+                ["title"] = "Potions to Lomac: 4 Minor Mana (blue), 2 Elixir of Minor Fortitude (red)",
+                ["note"] = "Auction house, or Alchemy: Minor Mana = Mageroyal + Silverleaf + Crystal Vial (skill 25); Minor Fortitude = 2 Earthroot + Peacebloom + Crystal Vial (skill 50). Minor Mana is also sold by Dawn Brightstar (Elwynn) and Lizzarik (Barrens, wanders)",
+            },
+            {
+                ["id"] = "q1074",
+                ["map"] = 1442,
+                ["title"] = "NG-5 back to Gaxim Rustfizzle, Stonetalon",
+                ["note"] = "Lomac hands you the NG-5 (volatile stuff); carry it to Gaxim's camp southwest of Windshear Crag",
+            },
+            {
+                ["id"] = "q1075",
+                ["map"] = 1453,
+                ["title"] = "Collin Mauren, Mage Quarter, Stormwind",
+                ["note"] = "A Scroll from Mauren: find Collin",
+            },
+            {
+                ["id"] = "q1076",
+                ["map"] = 1436,
+                ["title"] = "Dust Devil Debris from a dust devil, Westfall; then back to Collin",
+                ["note"] = "Devils in Westfall: one Dust Devil Debris. The arrow moves to Collin once you have it",
+            },
+            {
+                ["id"] = "q1077",
+                ["map"] = 1442,
+                ["title"] = "Scroll of Messaging to Gaxim: the remote explosive",
+                ["note"] = "Special Delivery for Gaxim: NG-5 plus Collin's spell makes the remote explosive for the Venture Co.",
+            },
+        },
+        ["id"] = "gaxim-ng5",
+    }
+    for i = #ns.RUNS, 1, -1 do if ns.RUNS[i].id == r.id then table.remove(ns.RUNS, i) end end
+    table.insert(ns.RUNS, 1, r)
+end
+-- run gaxim-ng5 (end)
