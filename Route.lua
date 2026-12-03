@@ -1057,13 +1057,23 @@ do
         ["game"] = "forever",
         ["order"] = 1,
         ["name"] = "Gaxim's covert ops: blow up the Venture Co.",
-        ["about"] = "The end of Gaxim Rustfizzle's chain in Stonetalon. His Covert Ops Pack holds NG-5 Explosives (red and blue), a Remote Detonator of each colour, and Covert Ops Plans: Alpha & Beta, whose pages say where each charge goes. Plant a charge, stand clear, use its detonator, and take what you came for while the goblins look the other way. Covert Ops - Alpha (1079): the Venture Co. Engineering Plans from the lumber mill south of Cragpool Lake. Covert Ops - Beta (1080): the Venture Co. Letters from Windshear Mine at the east end of Windshear Crag. Both go back to Gaxim, then Kaela's Update. No coordinates are published for these places, so each step is found live from the quest's own pin; fix one with /wf here, skip with /wf next.",
+        ["about"] = "The end of Gaxim Rustfizzle's chain in Stonetalon. His Covert Ops Pack holds NG-5 Explosives (red and blue), a Remote Detonator of each colour, and Covert Ops Plans: Alpha & Beta, whose pages say where each charge goes. Plant a charge, stand clear, use its detonator, and take what you came for while the goblins look the other way. Covert Ops - Alpha (1079): the Venture Co. Engineering Plans from the lumber mill south of Cragpool Lake. Covert Ops - Beta (1080): the Venture Co. Letters from Windshear Mine at the east end of Windshear Crag. Both go back to Gaxim, then Kaela's Update. The wagon (65.4, 53.7) and the plans crate (66, 53) are from Wowhead players' comments; Beta is found live from its quest pin. Fix any step with /wf here, skip with /wf next.",
         ["steps"] = {
             {
-                ["id"] = "q1079",
+                ["id"] = "alpha-wagon",
                 ["map"] = 1442,
-                ["title"] = "Covert Ops - Alpha: the lumber mill, south of Cragpool Lake",
-                ["note"] = "Read the Covert Ops Plans for where the charge goes. Plant it, step back, use the matching Remote Detonator, then grab the Venture Co. Engineering Plans. When you have them the arrow turns to Gaxim",
+                ["x"] = 65.4,
+                ["y"] = 53.7,
+                ["title"] = "Covert Ops - Alpha: the wagon with fireworks on top, on a small hill in front of the mill",
+                ["note"] = "Plant the charge on the wagon, stand on the small hill behind it with the wagon to your right, use the matching Remote Detonator. Wowhead players put it at 65, 54 / 65.4, 53.7",
+            },
+            {
+                ["id"] = "alpha-plans",
+                ["map"] = 1442,
+                ["x"] = 66,
+                ["y"] = 53,
+                ["title"] = "Engineering Plans: on a crate by the mill, not inside",
+                ["note"] = "After the boom. A WoW Forever comment (14 Oct 2026) says the plans sometimes fail to appear on the crate after the blast",
             },
             {
                 ["id"] = "q1080",
