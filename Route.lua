@@ -1057,7 +1057,7 @@ do
         ["game"] = "forever",
         ["order"] = 1,
         ["name"] = "Gaxim's covert ops: blow up the Venture Co.",
-        ["about"] = "The end of Gaxim Rustfizzle's chain in Stonetalon. His Covert Ops Pack holds NG-5 Explosives (red and blue), a Remote Detonator of each colour, and Covert Ops Plans: Alpha & Beta, whose pages say where each charge goes. Plant a charge, stand clear, use its detonator, and take what you came for while the goblins look the other way. Covert Ops - Alpha (1079): the Venture Co. Engineering Plans from the lumber mill south of Cragpool Lake. Covert Ops - Beta (1080): the Venture Co. Letters from Windshear Mine at the east end of Windshear Crag. Both go back to Gaxim, then Kaela's Update. The wagon (65.4, 53.7) and the plans crate (66, 53) are from Wowhead players' comments; Beta is found live from its quest pin. Fix any step with /wf here, skip with /wf next.",
+        ["about"] = "The end of Gaxim Rustfizzle's chain in Stonetalon. His Covert Ops Pack holds NG-5 Explosives (red and blue), a Remote Detonator of each colour, and Covert Ops Plans: Alpha & Beta, whose pages say where each charge goes. Plant a charge, stand clear, use its detonator, and take what you came for while the goblins look the other way. Covert Ops - Alpha (1079): the Venture Co. Engineering Plans from the lumber mill south of Cragpool Lake. Covert Ops - Beta (1080): the Venture Co. Letters from Windshear Mine at the east end of Windshear Crag. Both go back to Gaxim, then Kaela's Update. The wagon (65.4, 53.7) and the plans (66.1, 51.3, QuestieDB) are from Wowhead players' comments; Beta is found live from its quest pin. Fix any step with /wf here, skip with /wf next.",
         ["steps"] = {
             {
                 ["id"] = "alpha-wagon",
@@ -1070,10 +1070,10 @@ do
             {
                 ["id"] = "alpha-plans",
                 ["map"] = 1442,
-                ["x"] = 66,
-                ["y"] = 53,
-                ["title"] = "Engineering Plans: on a crate by the mill, not inside",
-                ["note"] = "After the boom. A WoW Forever comment (14 Oct 2026) says the plans sometimes fail to appear on the crate after the blast",
+                ["x"] = 66.1,
+                ["y"] = 51.3,
+                ["title"] = "Engineering Plans: a scroll on a table or crate in the SW corner of the open mill",
+                ["note"] = "QuestieDB puts them at 66.1, 51.3 (ForeverDB, Bind on Forever; not yet checked in Forever). A 2005 guide: a scroll at the SW corner of the mill",
             },
             {
                 ["id"] = "beta-wagon",
