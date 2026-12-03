@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- A run for Gaxim Rustfizzle's explosives chain in Stonetalon, "Gaxim's NG-5: explosives for Windshear": Lomac in Ironforge, his potions (what to buy or brew), the NG-5 back to Gaxim, Collin Mauren in Stormwind, the Westfall dust devil, and the Scroll of Messaging home. Each step is found live from the quest's own pin, since no coordinates for these NPCs are published.
+- A run for the end of Gaxim Rustfizzle's explosives chain in Stonetalon, "Gaxim's covert ops: blow up the Venture Co.": Covert Ops - Alpha at the lumber mill and Covert Ops - Beta at Windshear Mine, with how the red and blue NG-5 charges and detonators work. Each step is found live from the quest's own pin, since no coordinates for these places are published.
 
 - A quest stop with no coordinates (a fun route written before your quest places were saved) is now found live from the game's own quest pin, or its next waypoint, as Quest mode does. The fun route had switched on at login with nothing to point at, which made Wayfinder look switched off.
 - The mode button now goes round four: Quest, Gather, Fun and Vendor. Fun and Vendor pick today's two runs, and are skipped until they have been written; /wf mode fun and /wf mode vendor choose them. The button says Fun or Vendor whenever you are on one of those runs, however you picked it.
