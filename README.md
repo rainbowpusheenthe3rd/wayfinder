@@ -24,7 +24,12 @@
   works the walk out again when your quest log changes or you reach a stop.
 - **Gather mode: herbs and ore from where you stand.** `/wf mode` again walks the herb and ore spots Wayfinder knows
   in your zone, kept to the gathering professions the game shows you have, nearest first, and moves on as you pass them. The arrow
-  or wisp turns leaf green when a herb is next and copper when ore is next. `/wf mode off` goes back to your runs. Or use the button beside Next: left-click switches mode, right-click returns to your runs.
+  or wisp turns leaf green when a herb is next and copper when ore is next. `/wf mode off` goes back to your runs. Or use the button beside Next: left-click goes round Quest, Gather, Fun and Vendor, right-click returns to your runs.
+- **Today's two runs, ready at login (optional).** `tools/today.py`, run after you log out, writes a fun route picked
+  from your quest log and a vendor-to-auction-house route into `Today.lua`; the Fun and Vendor modes follow them.
+  It needs Python and Claude Code on your machine; without it Wayfinder works the same and those modes are skipped.
+- **Folds away.** The small - button at its top right (or `/wf fold`) leaves just the arrow and where it points; +
+  opens it again.
 - **Trainer runs that keep up with you.** Talk to the trainer near a step and Wayfinder saves where they really
   stand; close their window and it moves on to the next step.
 - **Your own routes.** `/wf way <x> <y> [title]` adds a waypoint on the map you're on to your own "My waypoints"
@@ -40,8 +45,9 @@
   long your queues really take.
 
 The runs that come with this release are for a night elf called Chalice on WoW Forever: Cooking to 100, a
-Teldrassil herb loop, a Teldrassil mining loop, and the Auberdine loop (60 herb and copper spots out of Auberdine
-through Darkshore and back to the mailbox). A run names its character, so it only shows on that character; on any
+Teldrassil herb loop, a Teldrassil mining loop, the Auberdine loop (60 herb and copper spots out of Auberdine
+through Darkshore and back to the mailbox), a Darnassus vendor-to-auction-house run, and Gaxim's covert ops in
+Stonetalon. A run names its character, so it only shows on that character; on any
 other character you build your own with `/wf way`.
 
 ## Why
@@ -59,7 +65,7 @@ how far it is.
 
 Commands: `/wf next`, `/wf back`, `/wf list` (the run's steps), `/wf run` (next run), `/wf here` (this step is where
 I stand), `/wf way <x> <y> [title]`, `/wf restart` (start the run over and clear its fixes), `/wf wisp`,
-`/wf voice`, `/wf sound`, `/wf mode [quest | gather | off]`, `/wf hide | show`.
+`/wf voice`, `/wf sound`, `/wf mode [quest | gather | fun | vendor | off]`, `/wf fold`, `/wf hide | show`.
 
 <details>
 <summary>Art and development</summary>
