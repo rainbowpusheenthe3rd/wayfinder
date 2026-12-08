@@ -814,7 +814,19 @@ local function Update()
         return
     end
     if not step.x then
-        Point(); info:SetText(step.hint or ("Go to %s, then drop a map pin at the trainer"):format(MapName(step.map)))
+        Point()
+        -- a quest step the game can't place: say whether the quest is even in the log (8 Dec: a dropped quest's
+        -- stop said "drop a map pin at the trainer", and its body on the Thandol Span did nothing)
+        local qid = tonumber((step.id or ""):match("^q(%d+)$"))
+        local Q = C_QuestLog
+        if qid and Q and Q.GetLogIndexForQuestID and not Call(Q.GetLogIndexForQuestID, qid) then
+            info:SetText("|cffff6060Not in your quest log:|r pick it up from its giver again, or Next to skip")
+        elseif qid then
+            info:SetText(step.hint or ("Go to %s: the arrow points once the quest shows on the map"):format(
+                MapName(step.map)))
+        else
+            info:SetText(step.hint or ("Go to %s, then drop a map pin at the trainer"):format(MapName(step.map)))
+        end
         return
     end
     local yards, dN, dW = Yards(step)

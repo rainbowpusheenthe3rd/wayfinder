@@ -307,6 +307,8 @@ def fun_run(plan: dict, snap: dict) -> dict:
                 if not all(isinstance(s.get(k), (int, float)) and 0 <= s[k] <= 100 for k in ("x", "y")):
                     raise ValueError(f"bad coordinates: {s}")
                 step.update(x=float(s["x"]), y=float(s["y"]))
+            else:   # no coordinates: Wayfinder's default text for that is the trainer runs' "drop a map pin"
+                step["hint"] = f"Go to {step['title']}"
         steps.append(step)
     if len(steps) < 2:
         raise ValueError("fewer than two stops")

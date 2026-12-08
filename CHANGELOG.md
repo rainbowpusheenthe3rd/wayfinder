@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- A quest stop the game can't place now says whether the quest is in your log: "Not in your quest log: pick it up from its giver again, or Next to skip", or, if you have it, to go to its zone until the quest shows on the map. It used to say "drop a map pin at the trainer". A fun route's extra stop without coordinates says where to go.
+
 ## 0.3.0 (2026-12-05)
 
 - A run for the end of Gaxim Rustfizzle's explosives chain in Stonetalon, "Gaxim's covert ops: blow up the Venture Co.": Covert Ops - Alpha at the lumber mill and Covert Ops - Beta at Windshear Mine, with how the red and blue NG-5 charges and detonators work. Each step is found live from the quest's own pin, since no coordinates for these places are published.

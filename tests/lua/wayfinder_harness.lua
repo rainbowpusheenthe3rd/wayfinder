@@ -397,5 +397,16 @@ chat = {}
 Slash("list")
 check(chat[1] and chat[1]:find("42.0, 37.0", 1, true), "a quest step with no place points at its quest pin: " .. tostring(chat[1]))
 check(chat[2] and chat[2]:find("50.0, 25.0", 1, true), "or at the game's next waypoint: " .. tostring(chat[2]))
+-- a quest step the game can't place says whether the quest is in your log, never the trainer text
+local NOPLACE = { { id = "today-fun", name = "Today: fun", today = true, steps = {
+    { id = "q779", map = 1439, title = "Dropped" }, { id = "q780", map = 1439, title = "Held, no pin" } } } }
+C_QuestLog = setmetatable({ GetQuestsOnMap = function() return {} end, GetNextWaypoint = function() end,
+    GetLogIndexForQuestID = function(id) if id == 780 then return 4 end end }, { __index = realQ })
+Load(NOPLACE, "day4")
+Tick()
+check(fonts[3].text and fonts[3].text:find("Not in your quest log", 1, true), "a dropped quest says so: " .. tostring(fonts[3].text))
+Slash("next"); Tick()
+check(fonts[3].text and fonts[3].text:find("once the quest shows", 1, true) and not fonts[3].text:find("trainer", 1, true),
+    "a held quest without a pin: go to its zone, no trainer text: " .. tostring(fonts[3].text))
 C_QuestLog = realQ
 return ok
