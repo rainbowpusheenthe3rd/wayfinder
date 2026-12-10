@@ -132,6 +132,14 @@ def quest_hash(snap: dict) -> str:
     return hashlib.sha1(json.dumps(sorted(key, key=str)).encode()).hexdigest()
 
 
+def keeps_hand_route(run: dict | None, snap: dict) -> bool:
+    """Whether a route chosen by hand (``"hand": True``) still has at least two of its quests in the log."""
+    if not (run or {}).get("hand"):
+        return False
+    ids = {f"q{q['id']}" for q in snap.get("list") or []}
+    return sum(s["id"] in ids for s in run["steps"]) >= 2
+
+
 def game_running() -> bool:
     """Whether a Wow.exe is running (Forever or retail)."""
     out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq Wow.exe", "/NH"], capture_output=True, text=True,
@@ -237,6 +245,9 @@ Rules:
   uiMapID, e.g. Teldrassil 1438, Darkshore 1439, Ashenvale 1440, Wetlands 1437, Loch Modan 1432, Ironforge 1455,
   Darnassus 1457, Stormwind 1453). Give x and y only if you found them on warcraft.wiki.gg; otherwise leave them out.
 - Facts about quests (chains, rewards, dungeons) from warcraft.wiki.gg only, never Wowhead. Don't invent.
+- A chain quest's log entry is the only part she has. Never say which part of a chain it is unless the wiki page for
+  that quest id says so, never send her to a later part, and never offer its final reward as if it were close. A
+  quest with complete true needs only its hand-in.
 - Notes are one or two plain sentences: what to do there and why it's fun. No hype words, no exclamation marks.
 
 Answer with one JSON object and nothing else:
@@ -344,7 +355,8 @@ def main() -> None:
 
     h = quest_hash(snap) if snap else None
     due = (not a.no_fun and h and (not a.auto or (h != state.get("quest_hash")
-           and time.time() - state.get("fun_at", 0) >= MIN_GAP and not game_running())))
+           and time.time() - state.get("fun_at", 0) >= MIN_GAP and not game_running()
+           and not keeps_hand_route(runs.get("today-fun"), snap))))
     if due:
         try:
             f = fun_run(ask_claude(snap), snap)
