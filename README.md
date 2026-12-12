@@ -13,8 +13,9 @@
   which zone to travel to.
 - **It stays out of the way.** The arrow is half see-through until you point at it, takes your class colour with a
   thin dark rim, and hides itself in arenas and battlegrounds. Drag it anywhere.
-- **Night elves follow a wisp.** A glowing wisp with motes circling it leads the way instead of the arrow;
-  `/wf wisp` switches between the two for any race.
+- **Your race's own guide.** Night elves follow a glowing wisp with motes circling it, orcs a bone that turns to
+  point the way, everyone else the arrow; `/wf wisp` swaps the wisp in or out for any race. Your class tints it
+  now and then: a druid's wisp drifts faintly green for a few seconds, a mage's bone faintly blue.
 - **The game's own marker too.** Each step sets Blizzard's map pin, so the in-world marker shows where you're going.
 - **Gathering loops that move on by themselves.** On a gather run, passing within 80 yards of the current spot, or
   any of the next 12, moves you on, and the end loops back to the start.
@@ -28,9 +29,9 @@
 - **Today's two runs, ready at login (optional).** `tools/today.py`, run after you log out, writes a fun route picked
   from your quest log and a vendor-to-auction-house route into `Today.lua`; the Fun and Vendor modes follow them.
   It needs Python and Claude Code on your machine; without it Wayfinder works the same and those modes are skipped.
-- **Folds away, in two steps.** The small - button at its top right (or `/wf fold`) leaves just the arrow and its
-  title; press it again and only your guide is left: the wisp for a night elf, a bone that turns to point the way
-  for an orc, the arrow for everyone else. Click the guide to open Wayfinder out again. Each character keeps its own.
+- **Folds away, in two steps.** The small - button at its top right (or `/wf fold`) leaves just your guide and its
+  title; press it again and only the guide is left. Click the guide to open Wayfinder out again. Each character
+  keeps its own.
 - **Trainer runs that keep up with you.** Talk to the trainer near a step and Wayfinder saves where they really
   stand; close their window and it moves on to the next step.
 - **Your own routes.** `/wf way <x> <y> [title]` adds a waypoint on the map you're on to your own "My waypoints"

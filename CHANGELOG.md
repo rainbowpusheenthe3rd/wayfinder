@@ -2,7 +2,8 @@
 
 ## Unreleased
 
-- Wayfinder folds twice: the - button (or /wf fold) first leaves the arrow and its title, then only your guide: the wisp for a night elf, a bone that turns to point the way for an orc (new texture, bone.tga), the arrow for everyone else. Clicking the guide opens it all out again. Each character remembers its own fold; an existing fold carries over as the first level.
+- Your race picks your guide at every size: the wisp for a night elf, a bone that turns to point the way for an orc (new texture, bone.tga: restart the game once), the arrow for everyone else. Your class tints it now and then, a faint drift for a few seconds out of every 45: green for a druid's wisp, the class colour for everyone else's.
+- Wayfinder folds twice: the - button (or /wf fold) first leaves your guide and its title, then only the guide. Clicking the guide opens it all out again. Each character remembers its own fold; an existing fold carries over as the first level.
 
 - A quest stop the game can't place now says whether the quest is in your log: "Not in your quest log: pick it up from its giver again, or Next to skip", or, if you have it, to go to its zone until the quest shows on the map. It used to say "drop a map pin at the trainer". A fun route's extra stop without coordinates says where to go.
 

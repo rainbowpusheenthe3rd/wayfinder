@@ -246,7 +246,7 @@ check(#list == 3 and not ore, "a herbalist without mining gets no veins")
 C_SkillInfo = nil
 
 Slash("mode off"); Tick()
-check(Near(Arrow(), { 1, 1, 1 }), "off Gather mode the wisp has its own colour back")
+check(not Near(Arrow(), HERB) and not Near(Arrow(), ORE) and Arrow()[1] > 0.8, "off Gather mode the wisp has its own colour back (white, or drifting faintly to the druid green)")
 
 -- Quest mode: the quest log's places on this continent ---------------------------------------------------------
 
@@ -349,12 +349,44 @@ check(WayfinderDB.foldBy[me .. "-Forever"] == 2, "the fold level is kept for thi
 wf.scripts.OnMouseDown(wf); wf.scripts.OnMouseUp(wf, "LeftButton")
 check(WayfinderDB.fold == nil and wf.w == 250 and fold.shown and fold.text == "-" and fonts[2].shown and folded[1].shown,
     "clicking the guide opens everything out again")
+-- race picks the guide at every fold level: a night elf's wisp and an orc's bone at 0, 1 and 2
+check((textures[2].tex or ""):find("wisp$") and not bone.shown, "a night elf, everything shown: the wisp, not the bone")
 function UnitRace() return "Orc", "Orc" end
-Slash("fold"); Slash("fold"); Tick()
-check(bone.shown and not textures[2].shown and bone.rot ~= nil and (textures[2].tex or ""):find("arrow$"), "an orc folded twice: the bone points the way, the arrow is hidden")
+Slash("wisp"); Slash("wisp")  -- back to the race's own choice (the first /wf wisp sets it explicitly)
+WayfinderDB.wisp = nil
+Tick()
+check(bone.shown and not textures[2].shown, "an orc, everything shown: the bone, not the arrow")
+Slash("fold"); Tick()
+check(bone.shown and not textures[2].shown and fonts[1].shown, "an orc folded once: the bone and the title")
+Slash("fold"); Tick()
+check(bone.shown and not textures[2].shown and bone.rot ~= nil, "an orc folded twice: only the bone, pointing")
 Slash("fold")
-check(WayfinderDB.fold == nil and not bone.shown and folded[1].shown, "/wf fold a third time: everything again, no bone")
+check(WayfinderDB.fold == nil and folded[1].shown, "/wf fold a third time: everything again")
+-- class tints the guide now and then: over a minute, mostly its own white, sometimes leaning to the class colour
+local function Sweep(get)
+    local white, leaning, max = 0, 0, 0
+    for _ = 1, 60 do
+        Tick(1)
+        local c = get()
+        if c and Near(c, { 1, 1, 1 }) then white = white + 1 elseif c then leaning = leaning + 1 end
+        if c then max = math.max(max, 1 - math.min(c[1], c[2], c[3])) end
+    end
+    return white, leaning, max
+end
+function UnitClass() return "Mage", "MAGE" end
+RAID_CLASS_COLORS.MAGE = { r = 0.25, g = 0.78, b = 0.92 }
+local mageBlue = false
+local function BoneColour() local c = bone.rgb; if c and c[3] > c[1] + 0.05 then mageBlue = true end; return c end
+local w1, l1, m1 = Sweep(BoneColour)
+check(w1 > l1 and l1 > 0 and mageBlue and m1 <= 0.35 * 0.75 + 1e-6,
+    ("an orc mage's bone: white most of the time (%d), faintly mage blue now and then (%d, deepest %.2f)"):format(w1, l1, m1))
 function UnitRace() return "Night Elf", "NightElf" end
+function UnitClass() return "Druid", "DRUID" end
+Slash("wisp"); Slash("wisp"); WayfinderDB.wisp = nil
+local green = false
+local function WispColour() local c = Arrow(); if c and c[2] > c[1] + 0.05 then green = true end; return c end
+local w2, l2 = Sweep(WispColour)
+check(w2 > l2 and l2 > 0 and green, ("a druid's wisp: white most of the time (%d), slightly green now and then (%d)"):format(w2, l2))
 
 issecretvalue = nil
 -- today's runs: a new day's route is switched to once, out of Quest mode, from its first step; the same day's

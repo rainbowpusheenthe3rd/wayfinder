@@ -669,9 +669,38 @@ function Wisp()
     return select(2, UnitRace("player")) == "NightElf"
 end
 
--- the bone stands in for the arrow only when an orc (without the wisp) has folded Wayfinder all the way down
+-- Race picks the guide at every fold level (12 Dec, Luke: "CLASS AND RACE... wisp for nelfs"): the wisp for a
+-- night elf, the bone for an orc, the arrow for everyone else. /wf wisp still swaps the wisp in or out.
 function Boned()
-    return bone ~= nil and db ~= nil and db.fold == 2 and not Wisp() and select(2, UnitRace("player")) == "Orc"
+    return bone ~= nil and db ~= nil and not Wisp() and select(2, UnitRace("player")) == "Orc"
+end
+
+-- Class tints the guide now and then: a faint drift towards the class's colour that comes and goes on a slow
+-- wave, there about one moment in seven and gone the rest ("druid has slightly green tint sometimes"). A druid's
+-- drifts green, the colour of the wild, not the orange of the class colour; every other class drifts to its own.
+local DRIFT_PERIOD, DRIFT_MAX, DRIFT_FROM = 45, 0.35, 0.8
+local DRIFT_COLOUR = { DRUID = { 0.45, 1, 0.5 } }
+
+--- How far the guide leans to its class colour now: 0 most of the time, up to DRIFT_MAX at the wave's crest.
+-- Returns:
+--   The weight (0 to DRIFT_MAX) and the class colour as { r, g, b }, or 0 and nil when the class has none.
+local function Drift()
+    local class = select(2, UnitClass("player"))
+    local c = DRIFT_COLOUR[class]
+    local cc = not c and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+    c = c or (cc and { cc.r, cc.g, cc.b })
+    if not c then return 0, nil end
+    local s = math.sin(GetTime() * 2 * math.pi / DRIFT_PERIOD)
+    return math.max(0, (s - DRIFT_FROM) / (1 - DRIFT_FROM)) * DRIFT_MAX, c
+end
+
+--- Lean a white guide (the wisp or the bone) towards the class colour by the drift's weight.
+-- Args:
+--   tex: the texture to colour.
+local function Drifted(tex)
+    local w, c = Drift()
+    if not c then tex:SetVertexColor(1, 1, 1, 1) return end
+    tex:SetVertexColor(1 + (c[1] - 1) * w, 1 + (c[2] - 1) * w, 1 + (c[3] - 1) * w, 1)
 end
 
 local tinted  -- the Gather mode colour on the arrow now, or nil for its own
@@ -703,6 +732,7 @@ local function Tint(colour)
     if colour == tinted then return end
     if colour then
         arrow:SetVertexColor(colour[1], colour[2], colour[3], 1)
+        if bone then bone:SetVertexColor(colour[1], colour[2], colour[3], 1) end  -- an orc's bone too
         tinted = colour
     else
         ApplyLook()
@@ -714,6 +744,9 @@ end
 local function Animate()
     if Boned() then  -- the bone glows slowly while it points, and dims when there's nowhere to point
         bone:SetAlpha(bone.pointing and (0.8 + 0.2 * math.sin(GetTime() * 2.2)) or 0.45)
+        if not tinted then Drifted(bone) end
+    elseif Wisp() and arrow and not tinted then
+        Drifted(arrow)   -- Gather mode's herb and ore colours win over the class drift
     end
     if not (Wisp() and arrow and arrow:IsShown()) then
         for _, m in ipairs(motes) do m:Hide() end
