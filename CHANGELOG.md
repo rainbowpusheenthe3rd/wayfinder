@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Your race picks your guide at every size: the wisp for a night elf, the arrow for everyone else. A druid's wisp drifts faintly green now and then, a few seconds out of every 45.
-- Wayfinder folds twice: the - button (or /wf fold) first leaves your guide and its title, then only the guide. Clicking the guide opens it all out again. Each character remembers its own fold; an existing fold carries over as the first level.
+- Wayfinder folds twice: the - button (or /wf fold) first leaves your guide and its title, then only the guide. Clicking the guide opens it all out again. Folded all the way down with nowhere to point, the guide stays faintly in view facing ahead, so there is always something to click. Each character remembers its own fold; an existing fold carries over as the first level.
 
 - A quest stop the game can't place now says whether the quest is in your log: "Not in your quest log: pick it up from its giver again, or Next to skip", or, if you have it, to go to its zone until the quest shows on the map. It used to say "drop a map pin at the trainer". A fun route's extra stop without coordinates says where to go.
 

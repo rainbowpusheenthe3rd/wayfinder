@@ -658,8 +658,20 @@ local function Point(bearing)
         arrow:SetTexCoord(l, l + 1 / COLS, t, t + 1 / COLS)
         shadow:SetTexCoord(l, l + 1 / COLS, t, t + 1 / COLS)
         arrow:Show(); shadow:Show()
+        arrow.idle = nil
+        if not Wisp() then arrow:SetAlpha(1) end
+    elseif db and db.fold == 2 then
+        -- folded all the way down, the guide is all there is: with nowhere to point it stays, faint and facing
+        -- ahead, so there is still something to click open (12 Dec, Luke: "click the wayfinder twice and it
+        -- disappeared")
+        arrow:SetTexCoord(0, 1 / COLS, 0, 1 / COLS)
+        shadow:SetTexCoord(0, 1 / COLS, 0, 1 / COLS)
+        arrow:Show(); shadow:Hide()
+        arrow.idle = true
+        if not Wisp() then arrow:SetAlpha(0.45) end
     else
         arrow:Hide(); shadow:Hide()
+        arrow.idle = nil
     end
 end
 

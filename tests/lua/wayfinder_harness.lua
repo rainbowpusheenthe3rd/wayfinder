@@ -359,7 +359,7 @@ check(not bone.shown and (textures[2].tex or ""):find("arrow$"), "an orc, everyt
 Slash("fold"); Tick()
 check(not bone.shown and (textures[2].tex or ""):find("arrow$") and fonts[1].shown, "an orc folded once: the arrow and the title")
 Slash("fold"); Tick()
-check(not bone.shown and (textures[2].tex or ""):find("arrow$"), "an orc folded twice: only the arrow")
+check(not bone.shown and (textures[2].tex or ""):find("arrow$") and textures[2].shown, "an orc folded twice: only the arrow, and it stays shown so there is something to click")
 Slash("fold")
 check(WayfinderDB.fold == nil and folded[1].shown, "/wf fold a third time: everything again")
 -- class tints the guide now and then: over a minute, mostly its own white, sometimes leaning to the class colour
