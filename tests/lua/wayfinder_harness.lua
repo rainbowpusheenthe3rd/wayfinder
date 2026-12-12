@@ -97,6 +97,8 @@ local function Region(extra)
     function r:GetFont() return "Fonts\\FRIZQT__.TTF", 12 end
     function r:IsMouseOver() return false end
     function r:GetPoint() return "TOP", nil, "TOP", 0, 0 end
+    function r:SetTexture(p) self.tex = p end
+    function r:SetRotation(a) self.rot = a end
     return setmetatable(r, { __index = function(_, k) if k:match("^%u") then return noop end end })
 end
 local wf, textures, fonts, buttons, eventsFrame
@@ -325,20 +327,35 @@ check(Title() == "Peacebloom, Darkshore", "and builds once the position can be r
 C_Map.GetMapChildrenInfo, C_Map.GetMapInfo = nil, nil
 Slash("mode quest"); Tick()
 check(true, "no map hierarchy API: no error")
--- folding: the fold button and /wf fold hide the lines and buttons under the title, and unfold them again
+-- folding, three levels: everything, then the arrow and title, then only the guide (the wisp for a night elf,
+-- the bone for an orc); the fold button and /wf fold go one level down, and clicking the guide opens it out again
 local fold
 for _, b in ipairs(buttons) do if b.text == "-" then fold = b end end
 check(fold, "a fold button, showing -")
-function wf:SetHeight(h) self.h = h end
+local bone
+for _, t in ipairs(textures) do if (t.tex or ""):find("bone$") then bone = t end end
+check(bone and not bone.shown, "a bone texture, hidden at first")
+function wf:SetSize(w, h) self.w, self.h = w, h end
 local folded = {}
 for _, b in ipairs(buttons) do if b ~= fold and b.text and b.text ~= "" then folded[#folded + 1] = b end end
+local function AllHidden() local h = true; for _, b in ipairs(folded) do h = h and not b.shown end; return h end
 fold.scripts.OnClick(fold)
-check(fold.text == "+" and wf.h == 84 + 24 and fonts[1].shown, "folded: + to unfold, a short frame, the title still shown")
-local hidden = true
-for _, b in ipairs(folded) do hidden = hidden and not b.shown end
-check(hidden and not fonts[2].shown and not fonts[3].shown, "folded: the buttons and the lines under the title are hidden")
+check(fold.text == "o" and wf.h == 84 + 24 and fonts[1].shown, "folded once: a short frame, the title still shown")
+check(AllHidden() and not fonts[2].shown and not fonts[3].shown, "folded once: the buttons and the lines under the title are hidden")
+fold.scripts.OnClick(fold); Tick()
+check(wf.w == 84 and wf.h == 84 and not fonts[1].shown and not fold.shown, "folded twice: only the guide, no title, no fold button")
+check((textures[2].tex or ""):find("wisp$") and not bone.shown, "a night elf folded twice: the wisp, not the bone")
+check(WayfinderDB.foldBy[me .. "-Forever"] == 2, "the fold level is kept for this character")
+wf.scripts.OnMouseDown(wf); wf.scripts.OnMouseUp(wf, "LeftButton")
+check(WayfinderDB.fold == nil and wf.w == 250 and fold.shown and fold.text == "-" and fonts[2].shown and folded[1].shown,
+    "clicking the guide opens everything out again")
+function UnitRace() return "Orc", "Orc" end
+Slash("fold"); Slash("fold"); Tick()
+check(bone.shown and not textures[2].shown and bone.rot ~= nil and (textures[2].tex or ""):find("arrow$"), "an orc folded twice: the bone points the way, the arrow is hidden")
 Slash("fold")
-check(fold.text == "-" and folded[1].shown and fonts[2].shown, "/wf fold unfolds it again")
+check(WayfinderDB.fold == nil and not bone.shown and folded[1].shown, "/wf fold a third time: everything again, no bone")
+function UnitRace() return "Night Elf", "NightElf" end
+
 issecretvalue = nil
 -- today's runs: a new day's route is switched to once, out of Quest mode, from its first step; the same day's
 -- route leaves your own choice alone after a /reload

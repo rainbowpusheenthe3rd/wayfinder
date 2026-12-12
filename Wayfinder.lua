@@ -24,6 +24,9 @@ local EDGE = "Interface\\AddOns\\Wayfinder\\edge"   -- the 1px rim just outside 
 -- leading the way with a comet tail behind, blended as light, breathing, with motes circling it. /wf wisp toggles.
 local WISP = "Interface\\AddOns\\Wayfinder\\wisp"
 local MOTE = "Interface\\AddOns\\Wayfinder\\mote"
+-- Folded all the way down, an orc follows a bone that turns to point the way (tools/bone_texture.py; the
+-- war-paint chevron marks its pointing end). Night elves keep the wisp; everyone else keeps the arrow.
+local BONE = "Interface\\AddOns\\Wayfinder\\bone"
 local WISP_ALPHA, MOTES = 0.85, 4
 local ALPHA, HOVER_ALPHA = 0.5, 1.0                 -- see the world through it; solid while the mouse is on it
 local SIZE = 84
@@ -34,7 +37,7 @@ local GATHER_YARDS, GATHER_AHEAD = 80, 12          -- gather: a spot this close 
 local TICK = 0.05
 
 local db
-local frame, arrow, shadow, title, learn, info, nextButton, runButton, catchButton, who, modeButton
+local frame, arrow, shadow, title, learn, info, nextButton, runButton, catchButton, who, modeButton, bone
 local motes = {}
 local pinned, trainerStep, lastSpot
 local Announce, CatchLine  -- defined below, used by Update
@@ -635,7 +638,20 @@ end
 -- Display ---------------------------------------------------------------------------------------------------
 
 -- show the arrow frame nearest a counter-clockwise bearing (0 = straight ahead), or hide it
+local Wisp, Boned  -- defined below
+
+--- Point the arrow, the wisp or the bone the way to go, or hide it when there is no way to point.
+-- Args:
+--   bearing: radians, anticlockwise from straight ahead; nil for no direction.
 local function Point(bearing)
+    if Boned() then
+        arrow:Hide(); shadow:Hide()
+        if bone.SetRotation then bone:SetRotation(bearing or 0) end
+        bone.pointing = bearing ~= nil
+        bone:Show()
+        return
+    end
+    if bone then bone:Hide() end
     if bearing then
         local i = math.floor((bearing % (2 * math.pi)) / (2 * math.pi) * FRAMES + 0.5) % FRAMES
         local l, t = (i % COLS) / COLS, math.floor(i / COLS) / COLS
@@ -648,9 +664,14 @@ local function Point(bearing)
 end
 
 -- the wisp is the default for night elves; WayfinderDB.wisp (set by /wf wisp) overrides it either way
-local function Wisp()
+function Wisp()
     if db and db.wisp ~= nil then return db.wisp end
     return select(2, UnitRace("player")) == "NightElf"
+end
+
+-- the bone stands in for the arrow only when an orc (without the wisp) has folded Wayfinder all the way down
+function Boned()
+    return bone ~= nil and db ~= nil and db.fold == 2 and not Wisp() and select(2, UnitRace("player")) == "Orc"
 end
 
 local tinted  -- the Gather mode colour on the arrow now, or nil for its own
@@ -691,6 +712,9 @@ end
 -- the wisp breathes (alpha and size on slow sines) and its motes circle it on a tilted ellipse, as if on the
 -- ground around it, each brightening and dimming on its own phase
 local function Animate()
+    if Boned() then  -- the bone glows slowly while it points, and dims when there's nowhere to point
+        bone:SetAlpha(bone.pointing and (0.8 + 0.2 * math.sin(GetTime() * 2.2)) or 0.45)
+    end
     if not (Wisp() and arrow and arrow:IsShown()) then
         for _, m in ipairs(motes) do m:Hide() end
         return
@@ -1365,16 +1389,35 @@ function Chrome(on)  -- everything to full while the mouse is on Wayfinder, back
     for _, t in ipairs(plain) do t:SetAlpha(on and 1 or REST_TEXT) end
 end
 
--- Folding (30 Nov 2026, Luke: "making wayfinder collapsible"): the fold button at the top right, or /wf fold,
--- tucks away the lines and buttons under the title, leaving the arrow and where it points; remembered in db.folded.
+-- Folding (30 Nov 2026, Luke: "making wayfinder collapsible"; two levels on 12 Dec: "collapse down to a wisp
+-- animation for night elf ... and a bone for an orc"). Three levels, remembered per character in db.foldBy:
+--   0: everything;
+--   1: the arrow and the title (the fold button at the top right, or /wf fold);
+--   2: only the guide itself, the wisp for a night elf, the bone for an orc, the arrow for anyone else
+--      (the fold button again, or /wf fold). Clicking it unfolds back to everything.
 local folds, foldButton = {}, nil
-local function Fold(on)
-    db.folded = on and true or nil
-    for _, r in ipairs(folds) do if on then r:Hide() else r:Show() end end
-    if frame then frame:SetHeight(on and SIZE + 24 or SIZE + 114) end
-    if foldButton then foldButton:SetText(on and "+" or "-") end
+local FOLD_LABEL = { [0] = "-", [1] = "o" }
+
+--- Fold Wayfinder to one of its three levels.
+-- Args:
+--   level: 0 (everything), 1 (the arrow and the title) or 2 (only the wisp, bone or arrow); nil means 0.
+local function Fold(level)
+    level = tonumber(level) or 0
+    db.fold = level > 0 and level or nil
+    db.foldBy = db.foldBy or {}
+    db.foldBy[CharKey()] = db.fold
+    for _, r in ipairs(folds) do if level >= 1 then r:Hide() else r:Show() end end
+    for _, r in ipairs({ title, who, foldButton }) do if level == 2 then r:Hide() else r:Show() end end
+    if frame then
+        if level == 2 then frame:SetSize(SIZE, SIZE) else frame:SetSize(250, level == 1 and SIZE + 24 or SIZE + 114) end
+    end
+    if foldButton and level < 2 then foldButton:SetText(FOLD_LABEL[level]) end
+    if arrow then ApplyLook(); Point() end  -- the arrow, wisp or bone takes over; the next tick points it again
 end
 ns.Fold = Fold
+
+--- One step further down: everything, then the arrow and title, then only the guide, then everything again.
+local function FoldNext() Fold(((db.fold or 0) + 1) % 3) end
 
 local function Build()
     frame = CreateFrame("Frame", "WayfinderFrame", UIParent)
@@ -1386,7 +1429,9 @@ local function Build()
     local dragged
     frame:SetScript("OnMouseDown", function() dragged = false end)
     frame:SetScript("OnMouseUp", function(_, button)
-        if button == "LeftButton" and not dragged then Poke() end
+        if button == "LeftButton" and not dragged then
+            if db.fold == 2 then Fold(0) else Poke() end  -- folded all the way down, a click opens it out again
+        end
     end)
     frame:SetScript("OnDragStart", function(self) dragged = true; self:StartMoving() end)
     frame:SetScript("OnDragStop", function(self)
@@ -1414,6 +1459,10 @@ local function Build()
         m:Hide()
         motes[i] = m
     end
+    bone = frame:CreateTexture(nil, "ARTWORK", nil, 2)
+    bone:SetTexture(BONE); bone:SetSize(SIZE, SIZE)
+    bone:SetPoint("TOP", frame, "TOP", 0, 0)
+    bone:Hide()
     ApplyLook()
 
     local function Text(font, anchor, gap)
@@ -1460,15 +1509,17 @@ local function Build()
     ModeLabel()
 
     folds = { learn, info, back, nextButton, runButton, catchButton, modeButton }
-    foldButton = Button("-", 20, function() Fold(not db.folded) end, true)
+    foldButton = Button("-", 20, FoldNext, true)
     foldButton:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
     foldButton:SetScript("OnEnter", function(self)
+        local guide = Wisp() and "the wisp" or select(2, UnitRace("player")) == "Orc" and "the bone" or "the arrow"
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:AddLine(db.folded and "Unfold: show the steps and buttons" or "Fold: just the arrow and the title", 1, 1, 1)
+        GameTooltip:AddLine(db.fold == 1 and ("Fold again: only " .. guide .. ". Click it to open Wayfinder out again")
+            or "Fold: just the arrow and the title", 1, 1, 1)
         GameTooltip:Show()
     end)
     foldButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    Fold(db.folded)
+    Fold(db.fold)
 
     local elapsed, queueAt = 0, 0
     frame:SetScript("OnUpdate", function(_, dt)
@@ -1529,7 +1580,7 @@ SlashCmdList.WAYFINDER = function(msg)
         db.voice = (db.voice == nil and "peon") or (db.voice == "peon" and "peasant") or nil
         Print("worker voice: " .. (db.voice or "your race's"))
         Voice("what")
-    elseif cmd == "fold" then Fold(not db.folded)
+    elseif cmd == "fold" then FoldNext()
     elseif cmd == "hide" then db.hidden = true; frame:Hide()
     elseif cmd == "show" then db.hidden = false; frame:Show()
     else
@@ -1572,6 +1623,10 @@ events:SetScript("OnEvent", function(_, event, name)
         -- each character keeps its own mode: nil (the runs), "quest" or "gather"
         db.modeBy = db.modeBy or {}
         db.mode = LIVE[db.modeBy[CharKey()]] and db.modeBy[CharKey()] or nil
+        -- and its own fold level; the one-level fold before 12 Dec (db.folded) counts as level 1 for everyone
+        db.foldBy = db.foldBy or {}
+        db.fold = db.foldBy[CharKey()] or (db.folded and 1) or nil
+        db.folded = nil
         dirty = true
         if db.active == "lumberjack" and db.started then db.active = db.started end  -- undo the faulty detour
         -- each character keeps its own chosen run (before this, one choice was shared by everyone)

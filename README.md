@@ -28,8 +28,9 @@
 - **Today's two runs, ready at login (optional).** `tools/today.py`, run after you log out, writes a fun route picked
   from your quest log and a vendor-to-auction-house route into `Today.lua`; the Fun and Vendor modes follow them.
   It needs Python and Claude Code on your machine; without it Wayfinder works the same and those modes are skipped.
-- **Folds away.** The small - button at its top right (or `/wf fold`) leaves just the arrow and where it points; +
-  opens it again.
+- **Folds away, in two steps.** The small - button at its top right (or `/wf fold`) leaves just the arrow and its
+  title; press it again and only your guide is left: the wisp for a night elf, a bone that turns to point the way
+  for an orc, the arrow for everyone else. Click the guide to open Wayfinder out again. Each character keeps its own.
 - **Trainer runs that keep up with you.** Talk to the trainer near a step and Wayfinder saves where they really
   stand; close their window and it moves on to the next step.
 - **Your own routes.** `/wf way <x> <y> [title]` adds a waypoint on the map you're on to your own "My waypoints"
