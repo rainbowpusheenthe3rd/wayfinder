@@ -26,7 +26,7 @@ local WISP = "Interface\\AddOns\\Wayfinder\\wisp"
 local MOTE = "Interface\\AddOns\\Wayfinder\\mote"
 -- Folded all the way down, an orc follows a bone that turns to point the way (tools/bone_texture.py; the
 -- war-paint chevron marks its pointing end). Night elves keep the wisp; everyone else keeps the arrow.
-local BONE = "Interface\\AddOns\\Wayfinder\\bone"
+local BONE = "Interface\\AddOns\\Wayfinder\\tusk"   -- a boar tusk (tools/tusk_texture.py); the first bone read as something else
 local WISP_ALPHA, MOTES = 0.85, 4
 local ALPHA, HOVER_ALPHA = 0.5, 1.0                 -- see the world through it; solid while the mouse is on it
 local SIZE = 84
@@ -1545,7 +1545,7 @@ local function Build()
     foldButton = Button("-", 20, FoldNext, true)
     foldButton:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
     foldButton:SetScript("OnEnter", function(self)
-        local guide = Wisp() and "the wisp" or select(2, UnitRace("player")) == "Orc" and "the bone" or "the arrow"
+        local guide = Wisp() and "the wisp" or select(2, UnitRace("player")) == "Orc" and "the tusk" or "the arrow"
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:AddLine(db.fold == 1 and ("Fold again: only " .. guide .. ". Click it to open Wayfinder out again")
             or "Fold: just the arrow and the title", 1, 1, 1)

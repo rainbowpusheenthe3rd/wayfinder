@@ -333,7 +333,7 @@ local fold
 for _, b in ipairs(buttons) do if b.text == "-" then fold = b end end
 check(fold, "a fold button, showing -")
 local bone
-for _, t in ipairs(textures) do if (t.tex or ""):find("bone$") then bone = t end end
+for _, t in ipairs(textures) do if (t.tex or ""):find("tusk$") then bone = t end end
 check(bone and not bone.shown, "a bone texture, hidden at first")
 function wf:SetSize(w, h) self.w, self.h = w, h end
 local folded = {}
