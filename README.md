@@ -13,9 +13,8 @@
   which zone to travel to.
 - **It stays out of the way.** The arrow is half see-through until you point at it, takes your class colour with a
   thin dark rim, and hides itself in arenas and battlegrounds. Drag it anywhere.
-- **Your race's own guide.** Night elves follow a glowing wisp with motes circling it, orcs a boar tusk that turns to
-  point the way, everyone else the arrow; `/wf wisp` swaps the wisp in or out for any race. Your class tints it
-  now and then: a druid's wisp drifts faintly green for a few seconds, a mage's tusk faintly blue.
+- **Your race's own guide.** Night elves follow a glowing wisp with motes circling it, everyone else the arrow;
+  `/wf wisp` swaps the wisp in or out for any race. A druid's wisp drifts faintly green now and then.
 - **The game's own marker too.** Each step sets Blizzard's map pin, so the in-world marker shows where you're going.
 - **Gathering loops that move on by themselves.** On a gather run, passing within 80 yards of the current spot, or
   any of the next 12, moves you on, and the end loops back to the start.

@@ -670,9 +670,11 @@ function Wisp()
 end
 
 -- Race picks the guide at every fold level (12 Dec, Luke: "CLASS AND RACE... wisp for nelfs"): the wisp for a
--- night elf, the bone for an orc, the arrow for everyone else. /wf wisp still swaps the wisp in or out.
+-- night elf, the arrow for everyone else. /wf wisp still swaps the wisp in or out.
+-- An orc's own guide is off: the hand-drawn bone and tusk didn't read (Luke, 12 Dec: "just remove the cartoon dick
+-- and tusk"), so an orc follows the arrow until there's art worth showing.
 function Boned()
-    return bone ~= nil and db ~= nil and not Wisp() and select(2, UnitRace("player")) == "Orc"
+    return false
 end
 
 -- Class tints the guide now and then: a faint drift towards the class's colour that comes and goes on a slow
@@ -1545,7 +1547,7 @@ local function Build()
     foldButton = Button("-", 20, FoldNext, true)
     foldButton:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
     foldButton:SetScript("OnEnter", function(self)
-        local guide = Wisp() and "the wisp" or select(2, UnitRace("player")) == "Orc" and "the tusk" or "the arrow"
+        local guide = Wisp() and "the wisp" or "the arrow"
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:AddLine(db.fold == 1 and ("Fold again: only " .. guide .. ". Click it to open Wayfinder out again")
             or "Fold: just the arrow and the title", 1, 1, 1)

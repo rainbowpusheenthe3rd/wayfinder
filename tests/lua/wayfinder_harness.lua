@@ -355,11 +355,11 @@ function UnitRace() return "Orc", "Orc" end
 Slash("wisp"); Slash("wisp")  -- back to the race's own choice (the first /wf wisp sets it explicitly)
 WayfinderDB.wisp = nil
 Tick()
-check(bone.shown and not textures[2].shown, "an orc, everything shown: the bone, not the arrow")
+check(not bone.shown and (textures[2].tex or ""):find("arrow$"), "an orc, everything shown: the arrow (no orc guide for now)")
 Slash("fold"); Tick()
-check(bone.shown and not textures[2].shown and fonts[1].shown, "an orc folded once: the bone and the title")
+check(not bone.shown and (textures[2].tex or ""):find("arrow$") and fonts[1].shown, "an orc folded once: the arrow and the title")
 Slash("fold"); Tick()
-check(bone.shown and not textures[2].shown and bone.rot ~= nil, "an orc folded twice: only the bone, pointing")
+check(not bone.shown and (textures[2].tex or ""):find("arrow$"), "an orc folded twice: only the arrow")
 Slash("fold")
 check(WayfinderDB.fold == nil and folded[1].shown, "/wf fold a third time: everything again")
 -- class tints the guide now and then: over a minute, mostly its own white, sometimes leaning to the class colour
@@ -375,11 +375,7 @@ local function Sweep(get)
 end
 function UnitClass() return "Mage", "MAGE" end
 RAID_CLASS_COLORS.MAGE = { r = 0.25, g = 0.78, b = 0.92 }
-local mageBlue = false
-local function BoneColour() local c = bone.rgb; if c and c[3] > c[1] + 0.05 then mageBlue = true end; return c end
-local w1, l1, m1 = Sweep(BoneColour)
-check(w1 > l1 and l1 > 0 and mageBlue and m1 <= 0.35 * 0.75 + 1e-6,
-    ("an orc mage's bone: white most of the time (%d), faintly mage blue now and then (%d, deepest %.2f)"):format(w1, l1, m1))
+-- (an orc's own guide is off for now, so an orc mage follows the class-coloured arrow, which doesn't drift)
 function UnitRace() return "Night Elf", "NightElf" end
 function UnitClass() return "Druid", "DRUID" end
 Slash("wisp"); Slash("wisp"); WayfinderDB.wisp = nil
