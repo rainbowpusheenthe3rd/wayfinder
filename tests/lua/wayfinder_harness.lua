@@ -454,4 +454,21 @@ Slash("next"); Tick()
 check(fonts[3].text and fonts[3].text:find("once the quest shows", 1, true) and not fonts[3].text:find("trainer", 1, true),
     "a held quest without a pin: go to its zone, no trainer text: " .. tostring(fonts[3].text))
 C_QuestLog = realQ
+-- the map pin comes down near the spot (14 Dec: it hid a quest giver's "?"), and goes back up once you walk off
+local wp
+C_Map.SetUserWaypoint = function(pt) wp = pt end
+C_Map.ClearUserWaypoint = function() wp = nil end
+C_SuperTrack = { SetSuperTrackedUserWaypoint = function() end }
+UiMapPoint = { CreateFromCoordinates = function(m, x, y) return { m = m, x = x, y = y } end }
+Load({ { id = "today-fun", name = "Today: fun", today = true, steps = {
+    { id = "pin1", map = 1439, x = 30, y = 40, title = "Spot" } } } }, "day5")
+player.map, player.x, player.y = 1439, 0.20, 0.40; Tick()
+check(wp and wp.x == 0.30, "100 yd off, the step has its map pin")
+player.x = 0.27; Tick()
+check(wp == nil, "30 yd off, the pin comes down")
+player.x = 0.245; Tick()
+check(wp == nil, "55 yd off, it stays down")
+player.x = 0.22; Tick()
+check(wp and wp.x == 0.30, "80 yd off, it goes back up")
+C_Map.SetUserWaypoint, C_Map.ClearUserWaypoint, C_SuperTrack, UiMapPoint = nil, nil, nil, nil
 return ok

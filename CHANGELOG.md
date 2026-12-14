@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The map pin comes down within 40 yards of a stop, so it no longer covers a quest giver's "?" or "!" standing there. Wayfinder's arrow still points, and the pin goes back up once you are 60 yards away.
+
 - Your race picks your guide at every size: the wisp for a night elf, the arrow for everyone else. A druid's wisp drifts faintly green now and then, a few seconds out of every 45.
 - Wayfinder folds twice: the - button (or /wf fold) first leaves your guide and its title, then only the guide. Clicking the guide opens it all out again. Folded all the way down with nowhere to point, the guide stays faintly in view facing ahead, so there is always something to click. Each character remembers its own fold; an existing fold carries over as the first level.
 

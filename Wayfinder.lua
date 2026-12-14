@@ -300,9 +300,26 @@ local function MapName(mapID)
     return info and info.name or ("map " .. mapID)
 end
 
--- Blizzard's map pin on the step, so the game draws its own marker in the world
+-- Blizzard's map pin on the step, so the game draws its own marker in the world. Within PIN_NEAR yards it comes
+-- down, because there it only covers what stands at the spot, such as a quest giver's "?" or "!" (14 Dec, Luke:
+-- "remove it when it blocks quest '?' symbol"); Wayfinder's arrow still points. It goes back up past PIN_FAR.
+local PIN_NEAR, PIN_FAR = 40, 60
+local pinNear  -- the step whose pin is down because you're close to it
 local function Pin(step)
     local key = step and step.x and ("%d:%.2f:%.2f"):format(step.map, step.x, step.y)
+    local yards = key and Yards(step)
+    if yards and yards <= PIN_NEAR then pinNear = key
+    elseif pinNear and (pinNear ~= key or (yards and yards > PIN_FAR)) then pinNear = nil end
+    if key and key == pinNear then
+        if pinned ~= "near" then
+            pinned = "near"
+            if C_Map.ClearUserWaypoint then
+                if C_SuperTrack then C_SuperTrack.SetSuperTrackedUserWaypoint(false) end
+                C_Map.ClearUserWaypoint()
+            end
+        end
+        return
+    end
     if key == pinned then return end
     pinned = key
     if not key or not (C_Map.SetUserWaypoint and UiMapPoint) then return end
