@@ -728,7 +728,10 @@ end
 --- Lean a white guide (the wisp or the bone) towards the class colour by the drift's weight.
 -- Args:
 --   tex: the texture to colour.
+local WISP_TEAL = { 0.45, 1, 0.85 }  -- the wisp's own blue-green (Luke, 19 Dec 2026), not the class colour
+
 local function Drifted(tex)
+    if tex == arrow and Wisp() then tex:SetVertexColor(WISP_TEAL[1], WISP_TEAL[2], WISP_TEAL[3], 1) return end
     local w, c = Drift()
     if not c then tex:SetVertexColor(1, 1, 1, 1) return end
     tex:SetVertexColor(1 + (c[1] - 1) * w, 1 + (c[2] - 1) * w, 1 + (c[3] - 1) * w, 1)
@@ -743,7 +746,9 @@ local function ApplyLook()
     local class = select(2, UnitClass("player"))
     local cc = RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
     if Wisp() then
-        arrow:SetTexture(WISP); arrow:SetBlendMode("ADD"); arrow:SetVertexColor(1, 1, 1, 1)
+        arrow:SetTexture(WISP); arrow:SetBlendMode("ADD")
+        arrow:SetVertexColor(WISP_TEAL[1], WISP_TEAL[2], WISP_TEAL[3], 1)
+        for _, m in ipairs(motes) do m:SetVertexColor(WISP_TEAL[1], WISP_TEAL[2], WISP_TEAL[3], 1) end
         shadow:SetTexture(WISP); shadow:SetBlendMode("BLEND"); shadow:SetVertexColor(0, 0, 0, 0.35)
         shadow:SetSize(SIZE * 1.1, SIZE * 1.1)
     else

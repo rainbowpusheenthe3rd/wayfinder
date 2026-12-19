@@ -246,7 +246,8 @@ check(#list == 3 and not ore, "a herbalist without mining gets no veins")
 C_SkillInfo = nil
 
 Slash("mode off"); Tick()
-check(not Near(Arrow(), HERB) and not Near(Arrow(), ORE) and Arrow()[1] > 0.8, "off Gather mode the wisp has its own colour back (white, or drifting faintly to the druid green)")
+check(not Near(Arrow(), HERB) and not Near(Arrow(), ORE) and Near(Arrow(), { 0.45, 1, 0.85 }),
+    "off Gather mode the wisp has its own blue-green back")
 
 -- Quest mode: the quest log's places on this continent ---------------------------------------------------------
 
@@ -379,10 +380,10 @@ RAID_CLASS_COLORS.MAGE = { r = 0.25, g = 0.78, b = 0.92 }
 function UnitRace() return "Night Elf", "NightElf" end
 function UnitClass() return "Druid", "DRUID" end
 Slash("wisp"); Slash("wisp"); WayfinderDB.wisp = nil
-local green = false
-local function WispColour() local c = Arrow(); if c and c[2] > c[1] + 0.05 then green = true end; return c end
-local w2, l2 = Sweep(WispColour)
-check(w2 > l2 and l2 > 0 and green, ("a druid's wisp: white most of the time (%d), slightly green now and then (%d)"):format(w2, l2))
+local teal = true
+local function WispColour() local c = Arrow(); if not Near(c, { 0.45, 1, 0.85 }) then teal = false end; return c end
+Sweep(WispColour)
+check(teal, "a night elf's wisp keeps its own blue-green all the time, never drifting to the class colour")
 
 issecretvalue = nil
 -- today's runs: a new day's route is switched to once, out of Quest mode, from its first step; the same day's
