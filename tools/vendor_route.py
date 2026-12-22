@@ -25,6 +25,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 CITIES = {"Darnassus": 1457, "Ironforge": 1455, "Stormwind City": 1453}
 HORDE = {1411, 1412, 1420, 1421, 1454, 1456, 1458}    # Durotar, Mulgore, Tirisfal, Silverpine and the three cities
+MIN_RECIPE_MOVED = 1       # recipes go one at a time: 22 Dec 2026, a floor of 5 a day hid nine of Granny Finespindle's patterns
 MIN_PROFIT, MIN_RETURN, MIN_AUCTIONS, MIN_MOVED = 10, 0.25, 3, 5     # copper each, share of cost, listings, units a day
 DEMAND_SHARE, RECIPE_CAP, MAX_ITEMS = 0.25, 2, 12
 RECIPES = {"Recipe", "Pattern", "Formula", "Plans", "Schematic", "Manual", "Expert First Aid - Under Wraps"}
@@ -198,15 +199,21 @@ def pick(goods: list[dict], market: dict[int, dict], have: dict[int, int], sold:
     best: dict[int, dict] = {}
     for g in goods:
         m = market.get(g["id"])
-        if not m or not m["now"] or m["auctions"] < MIN_AUCTIONS or m["moved"] < MIN_MOVED:
+        recipe = is_recipe(g["item"])
+        if not m or m["moved"] < (MIN_RECIPE_MOVED if recipe else MIN_MOVED):
             continue
-        sell = min(m["now"], m["day"], m["week"]) - 1
+        if not recipe and (not m["now"] or m["auctions"] < MIN_AUCTIONS):
+            continue
+        seen = [p for p in (m["now"], m["day"], m["week"]) if p]      # a recipe with none listed now has the shelf to itself
+        if not seen:
+            continue
+        sell = min(seen) - 1
         profit = sell * 0.95 - g["cost"]
         if profit < MIN_PROFIT or profit < MIN_RETURN * g["cost"]:
             continue
         want = max(1, min(40, round(m["moved"] * DEMAND_SHARE)))
-        if is_recipe(g["item"]):
-            want = min(want, max(RECIPE_CAP, sold.get(g["item"], (0, 0, 0))[2]))
+        if recipe:
+            want = min(want, max(RECIPE_CAP if m["moved"] >= MIN_MOVED else 1, sold.get(g["item"], (0, 0, 0))[2]))
         want -= have.get(g["id"], 0)
         if want <= 0:
             continue
@@ -216,7 +223,9 @@ def pick(goods: list[dict], market: dict[int, dict], have: dict[int, int], sold:
         row["gold"] = row["profit"] * buy * row["chance"]
         if g["id"] not in best or g["cost"] < best[g["id"]]["cost"]:
             best[g["id"]] = row
-    return sorted(best.values(), key=lambda p: -p["gold"])[:MAX_ITEMS]
+    ranked = sorted(best.values(), key=lambda p: -p["gold"])
+    stops = {p["vendor"] for p in ranked[:MAX_ITEMS]}
+    return [p for i, p in enumerate(ranked) if i < MAX_ITEMS or p["vendor"] in stops]     # already standing there: no extra walk
 
 
 def prices(conn: sqlite3.Connection, house: int, ids: list[int]) -> tuple[int, dict[int, dict]]:

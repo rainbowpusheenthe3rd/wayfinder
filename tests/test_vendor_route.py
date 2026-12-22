@@ -82,3 +82,16 @@ def test_mail_counts_as_held_from_the_last_look():
     db = {"inventory": {"a": {"bags": {5: {"count": 8}}}},
           "trail": [{"char": "a", "t": now - 90, "mail": {5: 40}}, {"char": "a", "t": now - 60, "mail": {5: 38}}, {"char": "a", "t": now}]}
     assert v.held(db) == {5: 46}
+
+
+def test_slow_recipes_count_and_a_stop_sells_all_it_can():
+    # 22 Dec 2026: the route sent him to Granny Finespindle for one pattern of ten worth having
+    good = lambda i, item, who: {"id": i, "item": item, "vendor": who, "cost": 100.0, "batch": 1, "met": True}  # noqa: E731
+    row = lambda now, moved, auctions=1: {"now": now, "day": 9000, "week": 9000, "moved": moved, "auctions": auctions, "units": 1}  # noqa: E731
+    goods = [good(i, f"Pattern: {i}", "Granny") for i in range(1, v.MAX_ITEMS + 5)]
+    goods += [good(90, "Thread", "Granny"), good(91, "Pattern: still", "Granny"), good(92, "Pattern: far", "Elsewhere")]
+    market = {g["id"]: row(8000, 2) for g in goods}
+    market[1], market[91], market[92] = row(0, 1, 0), row(8000, 0), row(500, 1)
+    got = {p["id"]: p for p in v.pick(goods, market, {}, {})}
+    assert set(got) == set(range(1, v.MAX_ITEMS + 5))          # none listed is fine; thread too slow; nobody takes 91; 92 isn't worth a walk
+    assert got[1]["sell"] == 8999 and got[2]["buy"] == 1
