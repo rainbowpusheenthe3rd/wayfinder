@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- "Today: vendor to AH" now covers Darnassus, Ironforge, Stormwind and any vendor you've met elsewhere, in the shortest order to walk (every order tried, up to 11 stops). It leaves out what you already hold, counts how often your own listings sell, ignores price spikes, and is offered to every character.
 - The map pin comes down within 40 yards of a stop, so it no longer covers a quest giver's "?" or "!" standing there. Wayfinder's arrow still points, and the pin goes back up once you are 60 yards away.
 
 - Your race picks your guide at every size: the wisp for a night elf, the arrow for everyone else. The wisp is blue-green, with blue-green motes, and keeps that colour for every class (Gather mode still tints it by herb or ore).

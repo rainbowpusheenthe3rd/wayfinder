@@ -10,14 +10,11 @@ no window), and wayfinder-today-now builds both routes on demand.
   takes each quest's coordinates from the saved pins, so none are guessed. A failed or invalid answer keeps the
   last fun route. With ``--auto`` it runs only when the quest log has changed, WoW isn't running, and at least
   MIN_GAP has passed since the last.
-* **Vendor to AH.** Darnassus vendors' wares (ProfessionLedger data/vendor_wares.tsv, per batch with the batch
-  size) against the latest Darnassus auction house snapshot (house 119, from wow-market's hourly collector of
-  Blizzard's Game Data API). An item makes the list when it sells for clearly more than it costs: the sell price is
-  the lower of the cheapest-10% price now and its median over the last day, less 1c to undercut and the 5% cut.
-  The cost is the price you've seen at that merchant (reputation discount included) or the list price. Demand is
-  what leaves the AH a day (drops in quantity listed between hourly snapshots: sales, cancels and expiries); you
-  buy a quarter of that, recipes at most 2. Vendor map pins (data/vendor_pins.tsv) are from wow-professions.com's
-  WoW Forever NPC pages.
+* **Vendor to AH.** Vendors in Darnassus, Ironforge and Stormwind, and any vendor you've met elsewhere, against the
+  latest snapshot of your auction house (house 119, one list for every Alliance city; wow-market's hourly collector).
+  What pays, how many to buy given what you hold and how your own listings sell, and the shortest order to walk:
+  vendor_route.py. Vendor map pins (data/vendor_pins.tsv) are from wow-professions.com's WoW Forever NPC pages; map
+  scales (data/map_scale.tsv) are the client's UiMapAssignment table.
 
 Today.lua puts these runs first in Wayfinder's list. Its stamp changes only when a new fun route is written, and
 Wayfinder switches to the fun run once per stamp (Wayfinder.lua), so hourly vendor updates never pull you off a run.
@@ -27,13 +24,10 @@ Usage:
 """
 
 import argparse
-import csv
 import hashlib
 import json
 import os
 import shutil
-import sqlite3
-import statistics
 import subprocess
 import sys
 import time
@@ -41,6 +35,7 @@ from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import vendor_route  # noqa: E402
 from luadata import load_assignments  # noqa: E402
 
 ####################################################################################################
@@ -53,13 +48,10 @@ LEDGER_DATA = Path(r"D:\wow_addons\ProfessionLedger\data\vendor_wares.tsv")
 MARKET_DB = Path(r"S:\wowmarket\wowmarket.db")
 PINS = ROOT / "data" / "vendor_pins.tsv"
 STATE_DIR = Path(r"D:\wow_addons\.today")          # outside every repo: state, the last answers and the log
-CHAR, REALM_KEY, HOUSE, CITY, CITY_MAP = "Chalice", "Chalice-", 119, "Darnassus", 1457
+CHAR, REALM_KEY, HOUSE = "Chalice", "Chalice-", 119
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)   # run from pythonw by the task: no console flashes
 MIN_GAP = 20 * 60          # seconds between fun routes
 CLAUDE_TIMEOUT = 15 * 60   # seconds
-MIN_PROFIT, MIN_RETURN, MIN_AUCTIONS, MAX_ITEMS = 10, 0.25, 3, 6   # copper each, share of cost, listings, items
-MIN_MOVED, DEMAND_SHARE = 5, 0.25   # at least this many leave the AH a day; buy this share of a day's leaving
-RECIPES = {"Recipe", "Pattern", "Formula", "Plans", "Schematic", "Manual"}
 
 
 def log(msg: str) -> None:
@@ -151,79 +143,9 @@ def game_running() -> bool:
 # Vendor to AH
 ####################################################################################################
 def vendor_run(db: dict) -> dict | None:
-    """The Darnassus vendor-to-AH run from the latest snapshot, or None when nothing pays."""
-    with open(LEDGER_DATA, encoding="utf-8") as f:
-        wares = [r for r in csv.DictReader(f, delimiter="\t") if r["zone"] == CITY and r["source"] == "forever"]
-    with open(PINS, encoding="utf-8") as f:
-        pins = {r["vendor"]: r for r in csv.DictReader(f, delimiter="\t") if int(r["map"]) == CITY_MAP}
-    seen = db.get("vendorSeen") or {}
-    conn = sqlite3.connect(f"file:{MARKET_DB}?mode=ro", uri=True, timeout=60)
-    ts = conn.execute("SELECT max(ts) FROM forever_snapshots WHERE house_id = ?", (HOUSE,)).fetchone()[0]
-    ids = sorted({int(r["item_id"]) for r in wares})
-    marks = ",".join("?" * len(ids))
-    now = {i: (p, q, a) for i, p, q, a in conn.execute(
-        f"SELECT item_id, min(p10_price), sum(quantity), sum(auctions) FROM forever_snapshots "
-        f"WHERE house_id = ? AND ts = ? AND item_id IN ({marks}) GROUP BY item_id", (HOUSE, ts, *ids))}
-    day, series = {}, {}
-    for i, t, p, q in conn.execute(
-            f"SELECT item_id, ts, min(p10_price), sum(quantity) FROM forever_snapshots WHERE house_id = ? AND ts > ? "
-            f"AND item_id IN ({marks}) GROUP BY item_id, ts ORDER BY ts", (HOUSE, ts - 86400, *ids)):
-        if p and p > 0:
-            day.setdefault(i, []).append(p)
-        series.setdefault(i, []).append(q or 0)
-    # leaving the AH per day: the drops in quantity listed between hourly snapshots (sales, and also cancels and
-    # expiries, so an upper bound); an item that never leaves isn't selling, whatever its price
-    gone = {i: sum(max(0, a - b) for a, b in zip(qs, qs[1:])) for i, qs in series.items()}
-    picks = []
-    for r in wares:
-        i, vendor = int(r["item_id"]), r["vendor"]
-        if i not in now or vendor not in pins or not now[i][0]:
-            continue
-        p10, qty, auctions = now[i]
-        s = seen.get(i) or seen.get(str(i))
-        cost = s[0] if isinstance(s, list) and len(s) > 1 and s[1] == vendor else int(r["price_copper"]) / int(r["batch"] or 1)
-        sell = min(p10, statistics.median(day.get(i, [p10]))) - 1
-        profit = sell * 0.95 - cost
-        moved = gone.get(i, 0)
-        if auctions < MIN_AUCTIONS or profit < MIN_PROFIT or profit < MIN_RETURN * cost or moved < MIN_MOVED:
-            continue
-        batch = int(r["batch"] or 1)
-        buy = max(1, min(40, round(moved * DEMAND_SHARE)))   # a share of what leaves in a day, so you aren't the glut
-        if r["item"].split(":")[0] in RECIPES:   # learned once: few buyers, however many listings move
-            buy = min(buy, 2)
-        buy = -(-buy // batch) * batch
-        picks.append({"id": i, "item": r["item"], "vendor": vendor, "cost": cost, "sell": sell, "profit": profit,
-                      "buy": buy, "qty": qty, "moved": moved})
-    best = {}
-    for p in picks:   # one vendor per item: the cheapest
-        if p["id"] not in best or p["cost"] < best[p["id"]]["cost"]:
-            best[p["id"]] = p
-    picks = sorted(best.values(), key=lambda p: -p["profit"] * p["buy"])[:MAX_ITEMS]
-    if not picks:
-        return None
-    steps, by_vendor = [], {}
-    for p in picks:
-        by_vendor.setdefault(p["vendor"], []).append(p)
-    for vendor, items in by_vendor.items():
-        pin = pins[vendor]
-        buys = "; ".join(f"{p['buy']} {p['item']} ({money(p['cost'])} each)" for p in items)
-        slug = "".join(ch for ch in vendor.lower() if ch.isalnum())
-        steps.append({"id": "v-" + slug, "map": CITY_MAP, "x": float(pin["x"]), "y": float(pin["y"]),
-                      "title": f"{vendor}, {CITY}", "note": "Buy " + buys})
-    posts = "; ".join(f"{p['item']} at {money(p['sell'])} ({p['qty']} listed, about {p['moved']} leave a day)"
-                      for p in picks)
-    steps.append({"id": "darn-auction", "map": CITY_MAP, "title": f"Auction House, {CITY}",
-                  "note": "Post 1c under the cheapest you see. Snapshot prices: " + posts
-                  + ". If one has fallen below what you paid, hold it"})
-    cost = sum(p["cost"] * p["buy"] for p in picks)
-    gain = sum(p["profit"] * p["buy"] for p in picks)
-    when = datetime.fromtimestamp(ts).strftime("%d %b %H:%M")
-    return {"id": "today-vendor", "name": "Today: vendor to AH", "char": CHAR, "today": True,
-            "about": (f"Darnassus vendors against the Darnassus auction house snapshot of {when}: about "
-                      f"{money(cost)} to buy, about {money(gain)} back after the 5% cut if it all sells at these prices. "
-                      "Sell prices are the lower of now and the day's median, so a spike doesn't count. The AH step "
-                      "uses your map pin, or /wf here there once."),
-            "steps": steps}
+    """Vendors in every Alliance city and any you've met elsewhere, in the shortest order (vendor_route.py)."""
+    run = vendor_route.build(db, LEDGER_DATA, PINS, MARKET_DB, HOUSE, money)
+    return {k: v for k, v in run.items() if not k.startswith("_")} if run else None
 
 
 ####################################################################################################
