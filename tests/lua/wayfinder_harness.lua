@@ -472,4 +472,21 @@ check(wp == nil, "55 yd off, it stays down")
 player.x = 0.22; Tick()
 check(wp and wp.x == 0.30, "80 yd off, it goes back up")
 C_Map.SetUserWaypoint, C_Map.ClearUserWaypoint, C_SuperTrack, UiMapPoint = nil, nil, nil, nil
+-- a trainer's window near a vendor stop leaves it alone (22 Dec: Soolie Berryfizz was "at" the cooking trainer)
+local SHOPS = { { id = "today-vendor", name = "Today: vendor to AH", today = true, steps = {
+    { id = "v-soolie", map = 1439, x = 30, y = 40, title = "Soolie" },
+    { id = "t-cook", map = 1439, x = 30, y = 40, title = "Cook", learn = "Cooking" } } } }
+WayfinderDB.vendorFixesCleared = nil
+WayfinderDB.fixes["today-vendor"] = { ["v-soolie"] = { map = 1439, x = 5, y = 5 } }
+Load(SHOPS, "day6")
+WayfinderDB.active, WayfinderDB.mode = "today-vendor", nil
+Tick()
+check(WayfinderDB.fixes["today-vendor"] == nil, "vendor stops moved by the old bug go back to their own places, once")
+player.map, player.x, player.y = 1439, 0.28, 0.40
+Fire("TRAINER_SHOW"); Fire("TRAINER_CLOSED"); Tick()
+check(Title() == "Soolie" and not (WayfinderDB.fixes["today-vendor"] or {})["v-soolie"],
+    "a trainer beside a vendor stop neither moves it nor ticks it off: " .. tostring(Title()))
+Slash("next"); Tick()
+Fire("TRAINER_SHOW")
+check((WayfinderDB.fixes["today-vendor"] or {})["t-cook"], "a real trainer stop still learns where the trainer stands")
 return ok

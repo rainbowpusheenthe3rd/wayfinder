@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Opening a trainer's window no longer moves a nearby vendor or quest stop to the trainer, or ticks it off. Vendor stops already moved this way go back to where the vendor stands.
 - "Today: vendor to AH" now covers Darnassus, Ironforge, Stormwind and any vendor you've met elsewhere, in the shortest order to walk (every order tried, up to 11 stops). It leaves out what you already hold, counts how often your own listings sell, ignores price spikes, and is offered to every character. Recipes that sell only once or twice a day count too, one of each, and each stop lists everything worth buying there.
 - The map pin comes down within 40 yards of a stop, so it no longer covers a quest giver's "?" or "!" standing there. Wayfinder's arrow still points, and the pin goes back up once you are 60 yards away.
 

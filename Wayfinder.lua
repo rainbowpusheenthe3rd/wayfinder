@@ -1057,16 +1057,17 @@ local function Here(quiet)
 end
 
 -- a trainer's window opened: if it's near the step (or the step had no spot yet and you're on its map), this is
--- the step's trainer. Save where they really are; closing the window moves on.
+-- the step's trainer. Save where they really are; closing the window moves on. Only a stop with something to learn
+-- is a trainer's: a vendor or quest stop nearby stays put (22 Dec: a cooking trainer took an alchemy seller's place).
 local function TrainerShown()
     local step = Current()
     trainerStep = nil
-    if not step then return end
+    if not (step and step.learn) then return end
     local yards = Yards(step)
     if (yards and yards <= TRAINER_YARDS) or (not step.x and C_Map.GetPlayerMapPosition(step.map, "player")) then
         Here(true)
         trainerStep = step.id
-        if step.learn then Print("learn " .. step.learn .. ", then close the window") end
+        Print("learn " .. step.learn .. ", then close the window")
     end
 end
 
@@ -1685,6 +1686,10 @@ events:SetScript("OnEvent", function(_, event, name)
         end
         db.at = db.at or {}
         db.fixes = db.fixes or {}
+        if not db.vendorFixesCleared then  -- once: trainers' windows had moved vendor stops to the trainer
+            db.fixes["today-vendor"] = nil
+            db.vendorFixesCleared = true
+        end
         db.custom = db.custom or { id = "my-waypoints", name = "My waypoints", steps = {} }
         db.chars = db.chars or {}
         db.places = db.places or {}
