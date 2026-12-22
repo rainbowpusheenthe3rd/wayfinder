@@ -129,9 +129,14 @@ def held(db: dict) -> dict[int, int]:
 
 
 def letters(db: dict) -> dict[str, tuple[int, int, int]]:
-    """{item name: (letters saying sold, letters saying expired, units sold in the last 7 days)}."""
+    """{item name: (letters saying sold, letters saying expired, units sold in the last 7 days)}, the last 14 days only.
+
+    Two weeks, not all time: over his last 700 letters the all-time rate foretold 68% sold, two weeks 59%, and 54% did.
+    """
     out: dict[str, list[int]] = {}
     for s in db.get("sales") or []:
+        if time.time() - (s.get("t") or 0) > 14 * DAY:
+            continue
         name = str(s.get("item") or "")
         if name.endswith(")") and " (" in name and name[name.rfind("(") + 1:-1].isdigit():
             name = name[:name.rfind(" (")]                   # "Hot Spices (98)": the stack size, not the name
