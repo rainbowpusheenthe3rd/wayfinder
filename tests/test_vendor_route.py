@@ -74,3 +74,11 @@ def test_a_horde_vendor_is_never_offered(tmp_path):
                      "9\tRecipe: Scorpid Surprise\tGrimtak\tDurotar\t140\t1\tforever\n", encoding="utf-8")
     pins = {"Grimtak": {"map": "1411", "x": "51", "y": "42"}}
     assert v.offers({"vendorSeen": {9: [140, "Grimtak", "Durotar", 1]}}, wares, pins) == []
+
+
+def test_mail_counts_as_held_from_the_last_look():
+    # 22 Dec 2026: 38 First Aid books sat in the mail while the route said to buy more
+    now = time.time()
+    db = {"inventory": {"a": {"bags": {5: {"count": 8}}}},
+          "trail": [{"char": "a", "t": now - 90, "mail": {5: 40}}, {"char": "a", "t": now - 60, "mail": {5: 38}}, {"char": "a", "t": now}]}
+    assert v.held(db) == {5: 46}

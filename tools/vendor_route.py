@@ -111,7 +111,7 @@ def shortest(points: list[tuple], ends: list[tuple]) -> list[int]:
 # What you have and what you've sold
 ####################################################################################################
 def held(db: dict) -> dict[int, int]:
-    """Units of each item in every character's bags, bank and unsold auctions."""
+    """Units of each item in every character's bags, bank, mail (as last opened) and unsold auctions."""
     out: dict[int, int] = {}
     for who in (db.get("inventory") or {}).values():
         for place in ("bags", "bank"):
@@ -119,6 +119,13 @@ def held(db: dict) -> dict[int, int]:
             for item, v in (things.items() if isinstance(things, dict) else enumerate(things, 1)):
                 if isinstance(v, dict):
                     out[int(item)] = out.get(int(item), 0) + int(v.get("count") or 0)
+    mail = {}
+    for e in db.get("trail") or []:                          # oldest first: the last look at each mailbox stands
+        if e.get("mail") and time.time() - (e.get("t") or 0) < 30 * DAY:
+            mail[e.get("char")] = e["mail"]
+    for things in mail.values():
+        for item, n in (things.items() if isinstance(things, dict) else enumerate(things, 1)):
+            out[int(item)] = out.get(int(item), 0) + int(n)
     for who in (db.get("auctions") or {}).values():
         if time.time() - (who.get("t") or 0) > 2 * DAY:      # an auction lasts two days at most: older lists are history
             continue
