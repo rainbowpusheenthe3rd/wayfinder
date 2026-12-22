@@ -202,7 +202,7 @@ def pick(goods: list[dict], market: dict[int, dict], have: dict[int, int], sold:
         recipe = is_recipe(g["item"])
         if not m or m["moved"] < (MIN_RECIPE_MOVED if recipe else MIN_MOVED):
             continue
-        if not recipe and (not m["now"] or m["auctions"] < MIN_AUCTIONS):
+        if not recipe and (not m["now"] or m["auctions"] < MIN_AUCTIONS and m["units"] < 10):   # two sellers of 52 is a market
             continue
         seen = [p for p in (m["now"], m["day"], m["week"]) if p]      # a recipe with none listed now has the shelf to itself
         if not seen:
