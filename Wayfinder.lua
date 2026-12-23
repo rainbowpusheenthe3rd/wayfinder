@@ -330,6 +330,51 @@ local function Pin(step)
     C_SuperTrack.SetSuperTrackedUserWaypoint(true)
 end
 
+-- The pin's hover says which stop it marks (23 Dec, Luke: "could the map pin mouse over actually show what it's
+-- pinning?"); the game's own says only "Map Pin" and how to share it. A pin you placed yourself is left alone.
+
+--- The stop the map pin marks, if the pin is Wayfinder's.
+-- Returns:
+--   step, its number, the count, the run; or nothing.
+function ns.PinnedStep()
+    local step, n, total, run = Current()
+    if not (step and step.x and pinned == ("%d:%.2f:%.2f"):format(step.map, step.x, step.y)) then return end
+    local at = Call(C_Map.GetUserWaypoint)
+    local p = at and at.position
+    if not p or at.uiMapID ~= step.map or math.abs(p.x * 100 - step.x) > 0.1 or math.abs(p.y * 100 - step.y) > 0.1 then
+        return
+    end
+    return step, n, total, run
+end
+
+if hooksecurefunc and WaypointLocationPinMixin and WaypointLocationPinMixin.OnMouseEnter then
+    hooksecurefunc(WaypointLocationPinMixin, "OnMouseEnter", function()   -- the big map
+        local step, n, total, run = ns.PinnedStep()
+        if not step then return end
+        local first = _G.GameTooltipTextLeft1
+        if first then first:SetText(step.title) end                      -- the game's sharing tips stay below
+        GameTooltip:AddLine(" ")
+        if step.note then GameTooltip:AddLine(step.note, 1, 1, 1, true) end
+        GameTooltip:AddLine(("Wayfinder: %s, stop %d of %d"):format(run.name, n, total), 0.83, 0.63, 0.09)
+        GameTooltip:Show()
+    end)
+end
+if TooltipDataProcessor and Enum and Enum.TooltipDataType and Enum.TooltipDataType.MinimapMouseover then
+    TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.MinimapMouseover, function(tip)
+        local step = tip == GameTooltip and ns.PinnedStep()
+        if not step then return end
+        for i = 1, tip:NumLines() do                                     -- one line for each thing under the mouse
+            local line = _G["GameTooltipTextLeft" .. i]
+            local text = line and line:GetText()
+            if text and not Secret(text) and (text == MAP_PIN_SHARING or text == "Map Pin") then
+                line:SetText(step.title)
+                tip:Show()                                               -- refits the box to the longer name
+                return
+            end
+        end
+    end)
+end
+
 local function CharKey() return UnitName("player") .. "-" .. GetRealmName() end
 
 -- "Wayfinder · Zulcalice", the name in your class colour, and "(any character)" for a run nobody owns

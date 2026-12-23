@@ -494,6 +494,35 @@ player.x = 0.245; Tick()
 check(wp == nil, "55 yd off, it stays down")
 player.x = 0.22; Tick()
 check(wp and wp.x == 0.30, "80 yd off, it goes back up")
+-- the pin's hover names the stop, on the big map and the minimap; your own pin keeps the game's text
+do
+    local hooks, post, lines = {}, nil, {}
+    local oldTip, oldEnum = GameTooltip, Enum
+    MAP_PIN_SHARING = "Map Pin"
+    WaypointLocationPinMixin = { OnMouseEnter = function() end }
+    hooksecurefunc = function(_, name, fn) hooks[name] = fn end
+    Enum = setmetatable({ TooltipDataType = { MinimapMouseover = 20 } }, { __index = oldEnum })
+    TooltipDataProcessor = { AddTooltipPostCall = function(_, fn) post = fn end }
+    GameTooltip = { AddLine = function(_, s) lines[#lines + 1] = s end, Show = noop, NumLines = function() return 2 end }
+    local function Line(s) return { text = s, SetText = function(l, v) l.text = v end, GetText = function(l) return l.text end } end
+    C_Map.GetUserWaypoint = function() return wp and { uiMapID = wp.m, position = { x = wp.x, y = wp.y } } end
+    Load({ { id = "today-fun", name = "Today: fun", today = true, steps = {
+        { id = "pin2", map = 1439, x = 30, y = 40, title = "The crate", note = "Prowl in." } } } }, "day5b")
+    player.x = 0.20; Tick()
+    GameTooltipTextLeft1 = Line("Map Pin")
+    hooks.OnMouseEnter()
+    check(GameTooltipTextLeft1.text == "The crate" and lines[2] == "Prowl in." and lines[3]:find("stop 1 of 1", 1, true),
+        "the big map's pin names its stop")
+    GameTooltipTextLeft1, GameTooltipTextLeft2 = Line("Copper Vein"), Line("Map Pin")
+    post(GameTooltip)
+    check(GameTooltipTextLeft1.text == "Copper Vein" and GameTooltipTextLeft2.text == "The crate", "the minimap's too, only its own line")
+    wp = { m = 1439, x = 0.7, y = 0.7 }
+    GameTooltipTextLeft1, GameTooltipTextLeft2 = Line("Map Pin"), Line("Peacebloom")
+    hooks.OnMouseEnter(); post(GameTooltip)
+    check(GameTooltipTextLeft1.text == "Map Pin", "a pin you placed yourself is left alone")
+    GameTooltip, Enum, C_Map.GetUserWaypoint, hooksecurefunc = oldTip, oldEnum, nil, nil
+    WaypointLocationPinMixin, TooltipDataProcessor = nil, nil
+end
 C_Map.SetUserWaypoint, C_Map.ClearUserWaypoint, C_SuperTrack, UiMapPoint = nil, nil, nil, nil
 -- a trainer's window near a vendor stop leaves it alone (22 Dec: Soolie Berryfizz was "at" the cooking trainer)
 local SHOPS = { { id = "today-vendor", name = "Today: vendor to AH", today = true, steps = {

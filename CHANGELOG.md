@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Point at Wayfinder's map pin, on the big map or the minimap, and it names the stop it marks instead of "Map Pin". The big map adds the stop's note and which route it's on. A pin you placed yourself keeps the game's own text.
+
 - Quest stops tick themselves off: hand a quest in and the route moves to the next stop. A stop that's only about collecting something moves on once you have it. Going back to a finished stop says "Handed in", not "pick it up from its giver again".
 
 - Opening a trainer's window no longer moves a nearby vendor or quest stop to the trainer, or ticks it off. Vendor stops already moved this way go back to where the vendor stands.
