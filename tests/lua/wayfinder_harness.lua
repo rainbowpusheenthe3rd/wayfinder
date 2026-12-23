@@ -160,7 +160,7 @@ local function Load(today, stamp)
     eventsFrame.scripts.OnEvent(eventsFrame, "ADDON_LOADED", "Wayfinder")
 end
 local function Tick(dt) now = now + (dt or 0.1); wf.scripts.OnUpdate(wf, 1) end
-local function Fire(e) eventsFrame.scripts.OnEvent(eventsFrame, e) end
+local function Fire(e, ...) eventsFrame.scripts.OnEvent(eventsFrame, e, ...) end
 local function Slash(s) SlashCmdList.WAYFINDER(s) end
 local function Title() return fonts[1].text end
 local function Arrow() return textures[2].rgb end
@@ -454,6 +454,29 @@ check(fonts[3].text and fonts[3].text:find("Not in your quest log", 1, true), "a
 Slash("next"); Tick()
 check(fonts[3].text and fonts[3].text:find("once the quest shows", 1, true) and not fonts[3].text:find("trainer", 1, true),
     "a held quest without a pin: go to its zone, no trainer text: " .. tostring(fonts[3].text))
+-- quest stops tick themselves off: handed in, or (collect) objectives done; Back can still visit them
+local DONE, FULL = {}, {}
+C_QuestLog = setmetatable({ GetQuestsOnMap = function() return {} end, GetNextWaypoint = function() end,
+    GetLogIndexForQuestID = function(id) return not DONE[id] and 1 or nil end,
+    IsQuestFlaggedCompleted = function(id) return DONE[id] or false end,
+    IsComplete = function(id) return FULL[id] or false end }, { __index = realQ })
+Load({ { id = "today-fun", name = "Today: fun", today = true, steps = {
+    { id = "q781", map = 1439, title = "Report" }, { id = "q782", map = 1439, title = "Crate", collect = true },
+    { id = "x-giver", map = 1439, title = "Giver", turnin = 782, hint = "there" },
+    { id = "q783", map = 1439, title = "Pick" }, { id = "x-end", map = 1439, title = "End", hint = "there" } } } }, "day4b")
+Fire("QUEST_LOG_UPDATE"); Tick()
+check(Title() == "Report", "nothing done: it stays: " .. tostring(Title()))
+Fire("QUEST_TURNED_IN", 999); Tick()
+check(Title() == "Report", "another quest's hand-in moves nothing")
+Fire("QUEST_TURNED_IN", 781); Tick()
+check(Title() == "Crate", "handed in: on to the next, before the game's own record catches up: " .. tostring(Title()))
+DONE[781] = true
+Slash("back"); Fire("QUEST_LOG_UPDATE"); Tick()
+check(Title() == "Report" and fonts[3].text:find("Handed in", 1, true), "Back shows it as handed in: " .. tostring(fonts[3].text))
+Slash("next"); FULL[782] = true; Fire("QUEST_LOG_UPDATE"); Tick()
+check(Title() == "Giver", "objectives done: on to the giver: " .. tostring(Title()))
+FULL[783] = true; Fire("QUEST_TURNED_IN", 782); Tick()
+check(Title() == "Pick", "the giver's stop goes with its quest; one not marked collect waits for its hand-in: " .. tostring(Title()))
 C_QuestLog = realQ
 -- the map pin comes down near the spot (14 Dec: it hid a quest giver's "?"), and goes back up once you walk off
 local wp

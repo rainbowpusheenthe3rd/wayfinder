@@ -912,7 +912,9 @@ local function Update()
         -- stop said "drop a map pin at the trainer", and its body on the Thandol Span did nothing)
         local qid = tonumber((step.id or ""):match("^q(%d+)$"))
         local Q = C_QuestLog
-        if qid and Q and Q.GetLogIndexForQuestID and not Call(Q.GetLogIndexForQuestID, qid) then
+        if qid and ns.HandedIn(qid) then
+            info:SetText("|cff33ff33Handed in.|r Next moves on")
+        elseif qid and Q and Q.GetLogIndexForQuestID and not Call(Q.GetLogIndexForQuestID, qid) then
             info:SetText("|cffff6060Not in your quest log:|r pick it up from its giver again, or Next to skip")
         elseif qid then
             info:SetText(step.hint or ("Go to %s: the arrow points once the quest shows on the map"):format(
@@ -969,6 +971,39 @@ local function Next()
         Print(("Catch-up done. Back to %s."):format(back and back.name or "your run"))
     end
     Announce()
+end
+
+-- Quest stops tick themselves off (23 Dec: a report handed in read "Not in your quest log: pick it up again"). A stop
+-- is over once its quest is handed in; one marked `collect` is over once the quest's objectives are done. `turnin` names
+-- the quest for a stop whose own id isn't one. Each stop moves on by itself once a session, so Back still works.
+ns.handedIn, ns.movedOn = {}, {}
+
+--- Whether a quest has been handed in, by this session's hand-ins or the game's own record.
+-- Args:
+--   id: the quest id.
+-- Returns:
+--   true or false.
+function ns.HandedIn(id)
+    local Q = C_QuestLog
+    return ns.handedIn[id] or (Q and Q.IsQuestFlaggedCompleted and Call(Q.IsQuestFlaggedCompleted, id) == true) or false
+end
+
+--- Moves the current run past every stop in a row whose quest is finished with.
+function ns.QuestCheck()
+    local moved, Q = false, C_QuestLog
+    for _ = 1, 30 do
+        local step, n, _, run = Current()
+        if not step or run.live then break end
+        local id = step.turnin or tonumber((step.id or ""):match("^q(%d+)$"))
+        local key = run.id .. "/" .. tostring(step.id)
+        if not id or ns.movedOn[key] then break end
+        local over = ns.HandedIn(id)
+            or (step.collect and Q and Q.IsComplete and Call(Q.IsComplete, id) == true)
+        if not over then break end
+        ns.movedOn[key], moved = true, true
+        SetAt(run, Steps(run)[n + 1])
+    end
+    if moved then Announce() end
 end
 
 local function Prev()
@@ -1676,6 +1711,7 @@ end
 local LIVE_ON = { QUEST_LOG_UPDATE = true, QUEST_WATCH_LIST_CHANGED = true, QUEST_POI_UPDATE = true,
                   ZONE_CHANGED_NEW_AREA = true, SKILL_LINES_CHANGED = true }
 for e in pairs(LIVE_ON) do pcall(events.RegisterEvent, events, e) end
+pcall(events.RegisterEvent, events, "QUEST_TURNED_IN")
 local wasInside
 events:SetScript("OnEvent", function(_, event, name)
     if event == "ADDON_LOADED" and name == ADDON then
@@ -1760,6 +1796,7 @@ events:SetScript("OnEvent", function(_, event, name)
             end
         end
         wasInside = inside and true or false
+        ns.QuestCheck()
     elseif event == "PLAYER_LOGOUT" then
         db.activeBy[UnitName("player")] = db.active
     elseif event == "USER_WAYPOINT_UPDATED" then
@@ -1768,7 +1805,11 @@ events:SetScript("OnEvent", function(_, event, name)
         TrainerShown()
     elseif event == "TRAINER_CLOSED" then
         TrainerClosed()
+    elseif event == "QUEST_TURNED_IN" then
+        if name and not Secret(name) then ns.handedIn[name] = true end
+        ns.QuestCheck()
     elseif LIVE_ON[event] then
+        if event == "QUEST_LOG_UPDATE" then ns.QuestCheck() end
         -- Gather mode only cares about where you are and what you can gather
         if db.mode == "quest" or (event == "ZONE_CHANGED_NEW_AREA" or event == "SKILL_LINES_CHANGED") then dirty = true end
     elseif LEARN_ON[event] then
