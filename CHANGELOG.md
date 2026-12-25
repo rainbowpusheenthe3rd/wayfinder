@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Other addons can send Wayfinder one place on any map (`WayfinderGo(map, x, y, title)`). Threads uses it for "Show me the way".
+
 - Point at Wayfinder's map pin, on the big map or the minimap, and it names the stop it marks instead of "Map Pin". The big map adds the stop's note and which route it's on. A pin you placed yourself keeps the game's own text.
 
 - Quest stops tick themselves off: hand a quest in and the route moves to the next stop. A stop that's only about collecting something moves on once you have it. Going back to a finished stop says "Handed in", not "pick it up from its giver again".

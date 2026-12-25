@@ -1688,6 +1688,30 @@ end
 
 -- Slash commands, for the odd thing the buttons don't do ----------------------------------------------------
 
+--- For other addons: makes one place the current stop, on any map. A new place replaces the last one sent this way.
+-- Args:
+--   map: the ui map id.
+--   x, y: where on it, in map percent.
+--   title: what to call the stop.
+-- Returns:
+--   true once Wayfinder has it, false if it isn't ready.
+function WayfinderGo(map, x, y, title)
+    if not (db and db.custom and map and x and y) then return false end
+    if db.mode then SetMode(nil, true) end
+    local steps = db.custom.steps
+    for i = #steps, 1, -1 do
+        if steps[i].sent then table.remove(steps, i) end
+    end
+    local step = { id = "sent-" .. time() .. "-" .. #steps, map = map, x = x, y = y, title = title or "A place", sent = true }
+    steps[#steps + 1] = step
+    db.active = db.custom.id
+    SetAt(db.custom, step)
+    db.hidden = false
+    frame:Show()
+    Announce()
+    return true
+end
+
 SLASH_WAYFINDER1 = "/wf"
 SlashCmdList.WAYFINDER = function(msg)
     local cmd, rest = (msg or ""):match("^%s*(%S*)%s*(.-)%s*$")

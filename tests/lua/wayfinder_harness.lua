@@ -541,4 +541,12 @@ check(Title() == "Soolie" and not (WayfinderDB.fixes["today-vendor"] or {})["v-s
 Slash("next"); Tick()
 Fire("TRAINER_SHOW")
 check((WayfinderDB.fixes["today-vendor"] or {})["t-cook"], "a real trainer stop still learns where the trainer stands")
+WayfinderDB.hidden = true
+local went = WayfinderGo(1418, 38.99, 19.73, "The ruins"); Tick()
+check(went and Title() == "The ruins" and not WayfinderDB.hidden, "another addon can send a place on another map")
+went = WayfinderGo(1455, 77.5, 11.8, "Karnik"); Tick()
+check(went and Title() == "Karnik", "  and the next one replaces it")
+local sent = 0
+for _, s in ipairs(WayfinderDB.custom.steps) do if s.sent then sent = sent + 1 end end
+check(sent == 1, "  so they don't pile up")
 return ok
