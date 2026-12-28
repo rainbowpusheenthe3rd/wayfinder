@@ -1557,7 +1557,7 @@ local function Fold(level)
     db.foldBy = db.foldBy or {}
     db.foldBy[CharKey()] = db.fold
     for _, r in ipairs(folds) do if level >= 1 then r:Hide() else r:Show() end end
-    for _, r in ipairs({ title, who, foldButton }) do if level == 2 then r:Hide() else r:Show() end end
+    for _, r in ipairs({ title, who, foldButton, ns.titleClick }) do if level == 2 then r:Hide() else r:Show() end end
     if frame then
         if level == 2 then frame:SetSize(SIZE, SIZE) else frame:SetSize(250, level == 1 and SIZE + 24 or SIZE + 114) end
     end
@@ -1568,6 +1568,59 @@ ns.Fold = Fold
 
 --- One step further down: everything, then the arrow and title, then only the guide, then everything again.
 local function FoldNext() Fold(((db.fold or 0) + 1) % 3) end
+
+-- Click a quest stop's title or note to open that quest in the game's quest log (28 Dec 2026, Luke: "clicking that
+-- should bring up the quest"). Any other stop's text clicks like the rest of Wayfinder.
+
+--- The quest the current stop is about.
+-- Returns:
+--   the quest id and the stop, or nil when there is no stop or it isn't about a quest.
+function ns.StopQuest()
+    local step = Current()
+    if not step then return nil end
+    return step.quest or step.turnin or tonumber((tostring(step.id or "")):match("^q(%d+)$")), step
+end
+
+--- Opens the current stop's quest in the quest log, or says in chat why it can't.
+-- Returns:
+--   true if the stop is about a quest, false if it isn't (so the click means something else).
+function ns.OpenStopQuest()
+    local id, step = ns.StopQuest()
+    if not id then return false end
+    local Q = C_QuestLog
+    if ns.HandedIn(id) then
+        Print(("%s is handed in, so it's no longer in your quest log."):format(step.title))
+    elseif Q and Q.GetLogIndexForQuestID and not Call(Q.GetLogIndexForQuestID, id) then
+        Print(("%s isn't in your quest log. Pick it up from its giver first."):format(step.title))
+    elseif InCombatLockdown and InCombatLockdown() then
+        Print("The quest log can't be opened from here in a fight. Click again afterwards.")
+    elseif QuestMapFrame_OpenToQuestDetails then
+        QuestMapFrame_OpenToQuestDetails(id)
+    end
+    return true
+end
+
+--- Lays a click area over one line of Wayfinder's text. Dragging it still moves Wayfinder.
+-- Args:
+--   text: the font string to cover.
+-- Returns:
+--   the button.
+function ns.TextClick(text)
+    local b = CreateFrame("Button", nil, frame)
+    b:SetAllPoints(text)
+    b:RegisterForDrag("LeftButton")
+    b:SetScript("OnDragStart", function() frame:GetScript("OnDragStart")(frame) end)
+    b:SetScript("OnDragStop", function() frame:GetScript("OnDragStop")(frame) end)
+    b:SetScript("OnClick", function() if not ns.OpenStopQuest() then Poke() end end)
+    b:SetScript("OnEnter", function(self)
+        if not ns.StopQuest() then return end
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:AddLine("Click to open this quest", 1, 1, 1)
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    return b
+end
 
 local function Build()
     frame = CreateFrame("Frame", "WayfinderFrame", UIParent)
@@ -1658,7 +1711,8 @@ local function Build()
     modeButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
     ModeLabel()
 
-    folds = { learn, info, back, nextButton, runButton, catchButton, modeButton }
+    ns.titleClick, ns.noteClick = ns.TextClick(title), ns.TextClick(learn)
+    folds = { learn, ns.noteClick, info, back, nextButton, runButton, catchButton, modeButton }
     foldButton = Button("-", 20, FoldNext, true)
     foldButton:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
     foldButton:SetScript("OnEnter", function(self)

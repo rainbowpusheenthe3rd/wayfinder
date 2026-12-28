@@ -105,6 +105,8 @@ local wf, textures, fonts, buttons, eventsFrame
 function CreateFrame(kind, name)
     local f = Region({ kind = kind, scripts = {} })
     function f:SetScript(k, fn) self.scripts[k] = fn end
+    function f:GetScript(k) return self.scripts[k] end
+    function f:SetAllPoints(r) self.over = r end
     function f:RegisterEvent(e) if e == "ADDON_LOADED" then eventsFrame = self end end
     function f:CreateTexture() local t = Region(); if self == wf then textures[#textures + 1] = t end; return t end
     function f:CreateFontString() local t = Region(); if self == wf then fonts[#fonts + 1] = t end; return t end
@@ -549,4 +551,44 @@ check(went and Title() == "Karnik", "  and the next one replaces it")
 local sent = 0
 for _, s in ipairs(WayfinderDB.custom.steps) do if s.sent then sent = sent + 1 end end
 check(sent == 1, "  so they don't pile up")
+-- clicking a quest stop's title or note opens that quest (28 Dec, Luke)
+do
+    local oldQ, oldTip, opened, fighting, moved = C_QuestLog, GameTooltip, {}, false, 0
+    local log, done, tip = { [696] = 3 }, {}, nil
+    C_QuestLog = { GetLogIndexForQuestID = function(id) return log[id] end,
+        IsQuestFlaggedCompleted = function(id) return done[id] or false end, IsComplete = function() return false end }
+    QuestMapFrame_OpenToQuestDetails = function(id) opened[#opened + 1] = id end
+    InCombatLockdown = function() return fighting end
+    GameTooltip = { SetOwner = noop, AddLine = function(_, s) tip = s end, Show = noop, Hide = noop }
+    buttons = {}
+    Load({ { id = "today-fun", name = "Today: fun", today = true, steps = {
+        { id = "q696", map = 1439, x = 30, y = 40, title = "Attack on the Tower", note = "Raid the tower." },
+        { id = "inn", map = 1439, x = 50, y = 40, title = "The inn" } } } }, "day7")
+    WayfinderDB.active, WayfinderDB.mode = "today-fun", nil
+    Tick()
+    local clicks = {}
+    for _, b in ipairs(buttons) do if b.over then clicks[b.over.text or ""] = b end end
+    local onTitle, onNote = clicks["Attack on the Tower"], clicks["Raid the tower."]
+    check(onTitle and onNote, "the title and the note can both be clicked")
+    onTitle.scripts.OnEnter(onTitle); check(tip and tip:find("open this quest"), "  and say so on hover")
+    onTitle.scripts.OnClick(onTitle); onNote.scripts.OnClick(onNote)
+    check(#opened == 2 and opened[1] == 696 and opened[2] == 696, "  and open that quest")
+    wf.StartMoving = function() moved = moved + 1 end
+    onTitle.scripts.OnDragStart(onTitle); onTitle.scripts.OnDragStop(onTitle)
+    check(moved == 1, "  and still drag Wayfinder")
+    fighting = true; onTitle.scripts.OnClick(onTitle); fighting = false
+    check(#opened == 2 and chat[#chat]:find("in a fight"), "in a fight it says so instead")
+    log[696] = nil; onTitle.scripts.OnClick(onTitle)
+    check(#opened == 2 and chat[#chat]:find("isn't in your quest log", 1, true), "a quest you don't have says so")
+    done[696] = true; onTitle.scripts.OnClick(onTitle)
+    check(#opened == 2 and chat[#chat]:find("handed in", 1, true), "a finished one says so")
+    done[696] = nil
+    Slash("fold"); check(onTitle.shown and not onNote.shown, "folded once, only the title is clickable")
+    Slash("fold"); check(not onTitle.shown, "folded to the guide, neither is in the way")
+    Slash("fold"); check(onTitle.shown and onNote.shown, "unfolded, both are back")
+    Slash("next"); Tick(); tip = nil
+    onTitle.scripts.OnEnter(onTitle); onTitle.scripts.OnClick(onTitle)
+    check(#opened == 2 and tip == nil, "a stop that isn't a quest opens nothing")
+    C_QuestLog, GameTooltip, QuestMapFrame_OpenToQuestDetails, InCombatLockdown = oldQ, oldTip, nil, nil
+end
 return ok

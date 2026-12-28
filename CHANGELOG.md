@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Click a quest stop's title or note to open that quest in your quest log. If you don't have the quest, or have handed it in, it says so. Dragging from the text still moves Wayfinder.
+
 - Other addons can send Wayfinder one place on any map (`WayfinderGo(map, x, y, title)`). Threads uses it for "Show me the way".
 
 - Point at Wayfinder's map pin, on the big map or the minimap, and it names the stop it marks instead of "Map Pin". The big map adds the stop's note and which route it's on. A pin you placed yourself keeps the game's own text.

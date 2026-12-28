@@ -38,6 +38,7 @@
   no coordinates yet. Fixes and progress are saved, and each character keeps its own run.
 - **One click to switch.** Click the run name, or right-click the compass-star minimap button, for a list of your
   runs with how far along each one is, and to start one over.
+- **Straight to the quest.** Click a quest stop's title or note and your quest log opens on that quest.
 - **A worker with opinions.** Click the arrow and your race's worker answers: the peon for orcs, the peasant for
   humans, your own race's voice for the rest. Click too often and they file a grievance with your leader.
   `/wf voice` changes the voice, `/wf sound` turns it off.
