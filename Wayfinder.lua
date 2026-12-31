@@ -1890,6 +1890,16 @@ events:SetScript("OnEvent", function(_, event, name)
                 end
             end
         end
+        -- a run made for this character alone (r.once, its own stamp) is switched to once, whatever today's start is
+        db.onceBy = db.onceBy or {}
+        for _, r in ipairs(ns.RUNS or {}) do
+            if r.once and r.char == me and db.onceBy[me] ~= r.once then
+                db.onceBy[me], db.active, db.activeBy[me], db.at[r.id] = r.once, r.id, r.id, nil
+                db.mode, db.modeBy[CharKey()] = nil, nil
+                ns.todayNew = r.name
+                break
+            end
+        end
         Build()
         if ns.todayNew then Print("Today's routes are ready: " .. ns.todayNew .. ". Click the run name for the others.") end
         Announce()

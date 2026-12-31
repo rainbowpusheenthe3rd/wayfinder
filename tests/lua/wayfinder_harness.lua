@@ -591,4 +591,20 @@ do
     check(#opened == 2 and tip == nil, "a stop that isn't a quest opens nothing")
     C_QuestLog, GameTooltip, QuestMapFrame_OpenToQuestDetails, InCombatLockdown = oldQ, oldTip, nil, nil
 end
+
+-- a run made for one character: switched to once, on that character only
+do
+    local sent = { id = "sent-nina", name = "Nina", char = "Mooncast", once = "s1",
+        steps = { { id = "nina", map = 1439, x = 10.7, y = 72.4, title = "Nina Surefire" }, { id = "back", map = 1439, x = 50, y = 50, title = "Back" } } }
+    local today = { { id = "today-fun", name = "Fun", char = "Chalice", today = true, steps = { { id = "f", map = 1439, x = 1, y = 1, title = "Fun stop" } } }, sent }
+    WayfinderDB = nil
+    me = "Chalice"; Load(today, "d1"); Tick()
+    check(Title() == "Fun stop", "someone else's place doesn't move this character")
+    me = "Mooncast"; Load(today, "d1"); Tick()
+    check(Title() == "Nina Surefire", "the character it's for is switched to it: " .. tostring(Title()))
+    Slash("next"); Load(today, "d1"); Tick()
+    check(Title() == "Back", "once only: a reload keeps the place reached")
+    me = "Chalice"; Load(today, "d1"); Tick()
+    check(Title() == "Fun stop" and WayfinderDB.onceBy.Chalice == nil, "and the other character is where it was")
+end
 return ok

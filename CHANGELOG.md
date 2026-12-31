@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A place can be picked out for one character: Wayfinder switches to it once, the next time that character logs in, and nobody else sees it (`sent.json`, read by tools/today.py).
+
 - Click a quest stop's title or note to open that quest in your quest log. If you don't have the quest, or have handed it in, it says so. Dragging from the text still moves Wayfinder.
 
 - Other addons can send Wayfinder one place on any map (`WayfinderGo(map, x, y, title)`). Threads uses it for "Show me the way".

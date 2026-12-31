@@ -48,6 +48,7 @@ LEDGER_DATA = Path(r"D:\wow_addons\ProfessionLedger\data\vendor_wares.tsv")
 MARKET_DB = Path(r"S:\wowmarket\wowmarket.db")
 PINS = ROOT / "data" / "vendor_pins.tsv"
 STATE_DIR = Path(r"D:\wow_addons\.today")          # outside every repo: state, the last answers and the log
+SENT = STATE_DIR / "sent.json"                     # places picked out for one character, by hand: see sent_runs
 CHAR, REALM_KEY, HOUSE = "Chalice", "Chalice-", 119
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)   # run from pythonw by the task: no console flashes
 MIN_GAP = 20 * 60          # seconds between fun routes
@@ -89,6 +90,24 @@ def to_lua(v, indent: str = "") -> str:
     if isinstance(v, list):
         return "{\n" + "".join(f"{inner}{to_lua(x, inner)},\n" for x in v) + indent + "}"
     return "{\n" + "".join(f'{inner}["{k}"] = {to_lua(x, inner)},\n' for k, x in v.items() if x is not None) + indent + "}"
+
+
+def sent_runs(path: Path = SENT) -> list[dict]:
+    """The runs in sent.json: places picked out by hand for one character.
+
+    Each has an ``id`` starting "sent-", the ``char`` it is for, a ``once`` stamp (Wayfinder switches that character to it
+    once per stamp) and ``steps``. Delete a run from the file to stop offering it.
+
+    Raises:
+        ValueError: a run lacks one of those.
+    """
+    if not path.exists():
+        return []
+    runs = json.loads(path.read_text(encoding="utf-8"))
+    for r in runs:
+        if not (str(r.get("id", "")).startswith("sent-") and r.get("char") and r.get("once") and r.get("steps")):
+            raise ValueError(f"bad run in {path.name}: {r.get('id')}")
+    return runs
 
 
 def write_today(runs: list[dict], stamp: str, path: Path) -> None:
@@ -290,6 +309,14 @@ def main() -> None:
         state["quest_hash"], state["fun_at"] = h, time.time()   # a failure isn't retried until the log changes
 
     order = [runs[k] for k in ("today-fun", "today-vendor") if k in runs]
+    before = [r for r in state.get("runs", []) if r["id"].startswith("sent-")]
+    try:
+        sent = sent_runs()
+    except (ValueError, OSError) as e:   # a slip in the file keeps the last good ones
+        log(f"sent.json: {e!r}")
+        sent = before
+    changed = changed or sent != before
+    order += sent
     if a.dry_run:
         print(json.dumps(order, indent=1))
         return
