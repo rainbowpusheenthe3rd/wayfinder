@@ -34,6 +34,7 @@ local CAVE = 300         -- yards from a place under a hill to look for its cave
 local DIAGONAL = math.sqrt(2)
 local UNDER = 1e8        -- a node's number is this, plus its cave's times ROOM, plus its own; lower is a ground cell
 local ROOM = 100000
+local LEDGE = 8          -- cells off the walkable ground that a step or you may stand, on a shelf or among rocks
 local REACH = 8          -- yards from a step to the nodes that count as being there
 local STRIDE = 10        -- yards ahead to point in a cave
 
@@ -240,6 +241,10 @@ local function Aim(cont, px, py, tx, ty, inside, above, height)
     if not start then
         local r, c = Near(pr, pc, 4, function(a, b) return Open(cont, a, b) end)
         if r then start, home = r * SIDE + c, Country(cont, r, c) else Floor() end
+        if not start then
+            r, c = Near(pr, pc, LEDGE, function(a, b) return Open(cont, a, b) end)
+            if r then start, home = r * SIDE + c, Country(cont, r, c) end
+        end
     end
     if not start then return end
     local function Mine(a, b) return Country(cont, a, b) == home end
@@ -274,9 +279,15 @@ local function Aim(cont, px, py, tx, ty, inside, above, height)
             if l[1] == cont and r1 and r2 then return start, { [r1 * SIDE + c1] = true }, r1, c1, "link" end
         end
     end
-    local mr, mc = Near(tr, tc, math.floor(CAVE / CELL), function(a, b)
-        return Kind(cont, a, b) == 3 and Near(a, b, 3, Mine) ~= nil
-    end)
+    local function Mouth(a, b) return Kind(cont, a, b) == 3 and Near(a, b, 3, Mine) ~= nil end
+    local mr, mc = Near(tr, tc, 2 * LEDGE, Mouth)
+    -- a camp on a shelf of its own: no cave under it and no mouth close by, but ground you can walk to a few steps
+    -- away. (Earthseer Farsen's, 1 Jan 2027: it led to a hole in the hill 190 yards off.)
+    if not mr and (above or not Below(cont, tx, ty, 3 * REACH)[1]) then
+        gr, gc = Near(tr, tc, LEDGE, Mine)
+        if gr then return start, { [gr * SIDE + gc] = true }, gr, gc, "there" end
+    end
+    if not mr then mr, mc = Near(tr, tc, math.floor(CAVE / CELL), Mouth) end
     if mr then
         gr, gc = Near(mr, mc, 3, Mine)
         return start, { [gr * SIDE + gc] = true }, gr, gc, "cave"

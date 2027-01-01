@@ -1606,12 +1606,27 @@ function ns.StopQuest()
     return step.quest or step.turnin or tonumber((tostring(step.id or "")):match("^q(%d+)$")), step
 end
 
---- The name of a stop's quest, to go after its title (1 Jan 2027: "Give the quest name next to the yellow writing").
+--- How far along a quest is, from the game itself.
+-- Args:
+--   id: the quest id.
+-- Returns:
+--   "handed in", "done" (everything asked for is done and it can be handed in), or nil.
+function ns.QuestState(id)
+    if ns.HandedIn(id) then return "handed in" end
+    local Q = C_QuestLog
+    local done = Q.ReadyForTurnIn and Call(Q.ReadyForTurnIn, id)
+    if (done == nil or Secret(done)) and Q.IsComplete then done = Call(Q.IsComplete, id) end
+    if not Secret(done) and done == true then return "done" end
+end
+
+--- The name of a stop's quest, to go after its title (1 Jan 2027: "Give the quest name next to the yellow writing"),
+-- marked once it's finished ("if I have definitely done the quest can you mark/highlight/colour change it").
 -- Args:
 --   step: the stop.
 -- Returns:
---   the name in white after a dash; or nothing to add, when there's no quest, the title already names it, or the game
---   hasn't fetched the name yet (it's asked for, and there on a later tick).
+--   the name after a dash, white while there's work left, green with a tick and a word once it's done or handed in.
+--   The name is left out when the title already has it, or while the game is still fetching it (it's asked for, and
+--   there on a later tick). Nothing at all when the stop has no quest.
 function ns.QuestWords(step)
     local id = step.quest or step.turnin or tonumber((tostring(step.id or "")):match("^q(%d+)$"))
     local Q = C_QuestLog
@@ -1619,10 +1634,18 @@ function ns.QuestWords(step)
     local name = Q.GetTitleForQuestID and Call(Q.GetTitleForQuestID, id)
     if not name or name == "" then
         if Q.RequestLoadQuestByID and not asked[id] then asked[id] = true Call(Q.RequestLoadQuestByID, id) end
-        return ""
+        name = ""
+    elseif (step.title or ""):lower():find(name:lower(), 1, true) then
+        name = ""
+    else
+        name = "- " .. name
     end
-    if (step.title or ""):lower():find(name:lower(), 1, true) then return "" end
-    return " |cffffffff- " .. name .. "|r"
+    local state = not (step.title or ""):find("^Turn in: ") and ns.QuestState(id)  -- the live quest list says it already
+    if state then
+        return (name ~= "" and " |cff33ff33" .. name .. "|r" or "")
+            .. " |TInterface\\RaidFrame\\ReadyCheck-Ready:14|t |cff33ff33" .. state .. "|r"
+    end
+    return name ~= "" and (" |cffffffff" .. name .. "|r") or ""
 end
 
 --- Opens the current stop's quest in the quest log, or says in chat why it can't.

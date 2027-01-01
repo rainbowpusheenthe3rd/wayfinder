@@ -468,6 +468,20 @@ do
     check(ns.QuestWords({ id = "end", title = "Trainer" }) == "", "nothing for a stop without a quest")
     check(ns.QuestWords({ id = "t", title = "Giver", quest = 703 }) == "" and ns.QuestWords({ id = "t", title = "Giver", quest = 703 }) == ""
         and loads == 1, "an unknown name is asked for once: " .. loads)
+    local ready, handed = {}, {}
+    C_QuestLog = setmetatable({ GetTitleForQuestID = function(id) return NAMES[id] end,
+        ReadyForTurnIn = function(id) return ready[id] or false end,
+        IsQuestFlaggedCompleted = function(id) return handed[id] or false end }, { __index = was })
+    local stop = { id = "b1", title = "6 shimmerweed", turnin = 701 }
+    check(not ns.QuestWords(stop):find("33ff33", 1, true), "a quest with work left isn't marked")
+    ready[701] = true
+    local words = ns.QuestWords(stop)
+    check(words:find("33ff33- The Perfect Stout", 1, true) and words:find("ReadyCheck", 1, true) and words:find("done|r", 1, true),
+        "a finished quest turns green with a tick and a word: " .. words)
+    handed[701] = true
+    check(ns.QuestWords(stop):find("handed in", 1, true), "a quest handed in says so")
+    handed[702] = true
+    check(ns.QuestWords({ id = "q702", title = "Frosthowl, Grizzled Den" }):find("handed in", 1, true), "marked even when the title names it")
     C_QuestLog = was
 end
 -- quest stops tick themselves off: handed in, or (collect) objectives done; Back can still visit them
@@ -488,11 +502,11 @@ Fire("QUEST_TURNED_IN", 781); Tick()
 check(Title() == "Crate", "handed in: on to the next, before the game's own record catches up: " .. tostring(Title()))
 DONE[781] = true
 Slash("back"); Fire("QUEST_LOG_UPDATE"); Tick()
-check(Title() == "Report" and fonts[3].text:find("Handed in", 1, true), "Back shows it as handed in: " .. tostring(fonts[3].text))
+check(Title():find("^Report") and Title():find("handed in", 1, true) and fonts[3].text:find("Handed in", 1, true), "Back shows it as handed in: " .. tostring(fonts[3].text))
 Slash("next"); FULL[782] = true; Fire("QUEST_LOG_UPDATE"); Tick()
-check(Title() == "Giver", "objectives done: on to the giver: " .. tostring(Title()))
+check(Title():find("^Giver") and Title():find("done|r", 1, true), "objectives done: on to the giver: " .. tostring(Title()))
 FULL[783] = true; Fire("QUEST_TURNED_IN", 782); Tick()
-check(Title() == "Pick", "the giver's stop goes with its quest; one not marked collect waits for its hand-in: " .. tostring(Title()))
+check(Title():find("^Pick"), "the giver's stop goes with its quest; one not marked collect waits for its hand-in: " .. tostring(Title()))
 C_QuestLog = realQ
 -- the map pin comes down near the spot (14 Dec: it hid a quest giver's "?"), and goes back up once you walk off
 local wp

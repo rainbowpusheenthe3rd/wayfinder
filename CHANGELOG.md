@@ -6,7 +6,9 @@
 
 - Caves, mines, dens and the cities set into the ground have a map of their own: points on their floors with real heights, joined to the hillside at each mouth. One search runs over both, so the guide leads you to the mouth ("N yd to the cave mouth"), along the tunnels ("inside") and back out ("to the way out"). Standing on a cave's roof no longer counts as arriving. The game doesn't tell addons how high you are, so a step with a cave under it is taken to be in the cave; `above = true` on a step says otherwise.
 
-- A quest stop's title carries the name of its quest.
+- A camp on a steep shelf is reached from the nearest ground you can walk on. The guide used to lead to a cave mouth up to 300 yards away.
+
+- A quest stop's title carries the name of its quest. Once everything it asks for is done the name turns green with a tick and "done", or "handed in" after that.
 
 - "Today: fun" is now a fresh run each day, made while the game is closed, and another once you've played most of it. It knows what you enjoy, doesn't repeat the last five runs, and may add one dungeon whose boss drops a blueprint that sells, with the chance and today's price. If making one fails, it tries again an hour later instead of waiting for your quest log to change. Dungeon quests the game can't place now lead to the dungeon's entrance; they used to be left out.
 

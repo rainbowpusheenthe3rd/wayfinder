@@ -81,6 +81,18 @@ def test_under_a_hill_by_the_cave():
     assert path.Toward(1, *seen[-1], *middle(10, 20)) is None
 
 
+def test_a_camp_on_a_shelf():
+    """A camp on ground too steep to walk is reached from beside it, not through a hole in the hill far away."""
+    rows = (["1" * 90] * 4 + ["1" * 10 + "0" * 11 + "1" * 69] * 9 + ["1" * 90] * 6 + ["1" * 84 + "33" + "1" * 4] * 2
+            + ["1" * 90] * 6)
+    lua, path = load(small_land(rows))
+    seen, kind, _ = walk(lua, path, 1, middle(1, 60), middle(8, 15))
+    assert kind == "there" and math.dist(seen[-1], middle(8, 15)) < 35, (seen[-1], kind)
+    lua, path = load(small_land(rows))
+    seen, kind, _ = walk(lua, path, 1, middle(8, 15), middle(1, 60))
+    assert math.dist(seen[-1], middle(1, 60)) < 20, (seen[-1], kind)
+
+
 def test_straight_without_land():
     """No land, indoors, or off the map: nothing to say, so the arrow points straight."""
     lua, path = load("")
