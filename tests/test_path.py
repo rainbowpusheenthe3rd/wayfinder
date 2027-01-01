@@ -47,7 +47,7 @@ def walk(lua, path, cont, start, goal, most=6000, speed=5.0):
                 break
             blind += 1
             continue
-        ax, ay, _, kind = got
+        ax, ay, _, kind, _ = got
         d = math.hypot(ax - x, ay - y) or 1
         x, y = x + (ax - x) / d * min(speed, d), y + (ay - y) / d * min(speed, d)
         seen.append((x, y))
@@ -69,7 +69,7 @@ def test_never_cuts_a_corner():
     """Two blocks touching at a corner are a wall."""
     lua, path = load(small_land(["10", "01"]))
     lua.globals().path = path
-    assert lua.eval("coroutine.wrap(function() return path.Search(1, 0, 0, 1, 1) or 'no way' end)()") == "no way"
+    assert lua.eval("coroutine.wrap(function() return path.Search(1, 0, { [8193] = true }, 1, 1) or 'no way' end)()") == "no way"
 
 
 def test_under_a_hill_by_the_cave():
@@ -91,17 +91,113 @@ def test_straight_without_land():
     assert path.Toward(1, *middle(2, 2), *middle(30, 30)) is None
 
 
+def letters(number: int, count: int) -> str:
+    """A whole number in the land's own letters."""
+    codes = [number // 90 ** k % 90 for k in range(count - 1, -1, -1)]
+    return "".join(chr(35 + c + (c >= 57)) for c in codes)
+
+
+def cave_land(rows: list[str], nodes: list, edges: list, doors: list) -> str:
+    """A small land with one cave: nodes as (row, column, height, deep), edges and doors as (node, row, column)."""
+    spots = [middle(r, c) for r, c, _, _ in nodes]
+    x0, y0, z0 = min(x for x, _ in spots), min(y for _, y in spots), min(n[2] for n in nodes)
+    packed = "".join(letters(round((x - x0) * 4), 2) + letters(round((y - y0) * 4), 2)
+                     + letters(round((n[2] - z0) * 4) * 2 + n[3], 2) for (x, y), n in zip(spots, nodes))
+    links = "".join(letters(len(to), 1) + "".join(letters(j, 3) for j in to)
+                    for i in range(1, len(nodes) + 1) for to in [[max(e) for e in edges if min(e) == i]])
+    out = "".join(letters(n, 3) + letters(r, 2) + letters(c, 2) for n, r, c in doors)
+    box = (x0, y0, z0, max(x for x, _ in spots), max(y for _, y in spots))
+    return small_land(rows) + (" WayfinderLand.caves = { [1] = { { {%s}, '%s', '%s', '%s', 1 } } }"
+                               % (",".join(map(str, box)), packed.replace("'", "\\'"), links.replace("'", "\\'"), out.replace("'", "\\'")))
+
+
+def den():
+    """Open ground all over, with a cave under it: in at the west end, along, and back on itself."""
+    nodes = [(10, 4 + 2 * i, -3.0 * min(i, 5), int(i > 1)) for i in range(12)]
+    return load(cave_land(["1" * 40] * 30, nodes, [(i, i + 1) for i in range(1, 12)], [(1, 10, 3)]))
+
+
+def test_into_a_cave_not_onto_its_roof():
+    """Standing right over the spot, the guide leads away to the mouth, then in along the floor."""
+    lua, path = den()
+    goal = middle(10, 26)
+    lua.execute("clock = 1")
+    x, y, rest, kind, whole = path.Toward(1, *goal, *goal)
+    assert kind == "cave" and y > goal[1] and rest > 80 and whole > 170, (kind, rest, whole)
+    seen, _, _ = walk(lua, path, 1, goal, middle(10, 3), most=40)
+    lua.execute("function IsIndoors() return true end")
+    got = path.Toward(1, *middle(10, 8), *goal)
+    assert got[3] == "inside" and got[1] < middle(10, 8)[1] and got[2] < 90, got
+
+
+def test_out_of_a_cave():
+    """In the cave with a step outside: to the way out first, though the step is overhead."""
+    lua, path = den()
+    lua.execute("clock = 1 function IsIndoors() return true end")
+    got = path.Toward(1, *middle(10, 26), *middle(20, 26))
+    assert got[3] == "out" and got[1] > middle(10, 26)[1], got
+
+
+def test_a_step_said_to_be_above():
+    """A step marked above is on the hill, and the cave under it is ignored."""
+    lua, path = den()
+    lua.execute("clock = 1")
+    got = path.Toward(1, *middle(20, 20), *middle(10, 20), True)
+    assert got[3] == "there" and got[2] < 60, got
+
+
+def dun(x: float, y: float) -> tuple[float, float]:
+    """Dun Morogh's map coordinates as a world place."""
+    return -3877.08 - y * 32.833, 1802.08 - x * 49.25
+
+
+def follow(lua, path, cont, start, goal, floors, most=900):
+    """Walks where the guide points, indoors whenever the nearest way point is underground; returns (length, kinds, end)."""
+    (x, y), length, kinds, nothing = start, 0, [], 0
+    lua.execute("indoors = false function IsIndoors() return indoors end")
+    lua.globals().indoors = floors
+    for _ in range(most):
+        lua.execute("clock = clock + 0.3")
+        got = path.Toward(cont, x, y, *goal)
+        if not isinstance(got, tuple):
+            nothing += 1
+            if kinds or nothing > 400:
+                break
+            continue
+        ax, ay, _, kind, _ = got
+        if not kinds or kinds[-1] != kind:
+            kinds.append(kind)
+        d = math.hypot(ax - x, ay - y) or 1
+        step = min(4.0, d)
+        x, y, length = x + (ax - x) / d * step, y + (ay - y) / d * step, length + step
+        lua.globals().indoors = kind in ("inside", "out")
+    return length, kinds, (x, y)
+
+
+@pytest.mark.skipif(not REAL.exists(), reason="the real land is built on Luke's PC only")
+def test_the_grizzled_den():
+    """1 January 2027, 22:37: on the den's roof, over Frosthowl. In at the mouth, along to him; then out to the next stop."""
+    lua, path = load(REAL.read_text())
+    length, kinds, end = follow(lua, path, 0, dun(39.3, 48.9), dun(39.33, 48.79), False)
+    assert kinds == ["cave", "inside"] and math.dist(end, dun(39.33, 48.79)) < 20, (kinds, end)
+    assert 800 < length < 1200, length
+    length, kinds, end = follow(lua, path, 0, dun(39.9, 48.7), dun(42.0, 38.5), True)
+    assert kinds == ["out", "there"] and math.dist(end, dun(42.0, 38.5)) < 30, (kinds, end, length)
+
+
 @pytest.mark.skipif(not REAL.exists(), reason="the real land is built on Luke's PC only")
 def test_the_mountain_by_the_pools():
-    """From the Pools of Arlithrien to a place under the mountain: round the west and north of the mountain to the den's mouth."""
+    """From the Pools of Arlithrien to a place in the den: round the west and north of the mountain, in at the mouth and along."""
     lua, path = load(REAL.read_text())
     tel = lambda x, y: (11831.25 - y * 33.9375, 3814.58 - x * 50.9166)  # noqa: E731
     seen, kind, blind = walk(lua, path, 1, tel(42.8, 67.6), tel(45.3, 62.0))
-    assert kind == "cave" and math.dist(seen[-1], tel(44.0, 58.1)) < 40
-    length = sum(math.dist(a, b) for a, b in zip(seen, seen[1:]))
+    assert any(math.dist(p, tel(44.0, 58.1)) < 40 for p in seen), "in by the mouth"
+    assert kind == "inside" and math.dist(seen[-1], tel(45.3, 62.0)) < 30
+    mouth = next(i for i, p in enumerate(seen) if math.dist(p, tel(44.0, 58.1)) < 20)
+    length = sum(math.dist(a, b) for a, b in zip(seen[:mouth], seen[1:mouth + 1]))
     assert 600 < length < 850, length
     assert blind < 60
-    for x, y in seen:
+    for x, y in seen[:mouth - 4]:
         assert path.Kind(1, *path.Cell(x, y)) not in (0, 3), (x, y)
 
 

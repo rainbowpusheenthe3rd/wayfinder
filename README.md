@@ -12,7 +12,8 @@
   and says Arrived when you're within 6 yards. It works across zones on the same continent, and on another continent it tells you
   which zone to travel to.
 - **Round the mountain, not at it (optional).** Make a map of your game's slopes once with
-  `tools/terrain/build_land.py`, and the guide leads you along ground you can walk.
+  `tools/terrain/build_land.py`, and the guide leads you along ground you
+  can walk, in at the right cave mouth and through the tunnels to the spot.
 - **It stays out of the way.** The arrow is half see-through until you point at it, takes your class colour with a
   thin dark rim, and hides itself in arenas and battlegrounds. Drag it anywhere.
 - **Your race's own guide.** Night elves follow a glowing wisp with motes circling it, everyone else the arrow;

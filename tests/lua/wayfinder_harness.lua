@@ -456,6 +456,20 @@ check(fonts[3].text and fonts[3].text:find("Not in your quest log", 1, true), "a
 Slash("next"); Tick()
 check(fonts[3].text and fonts[3].text:find("once the quest shows", 1, true) and not fonts[3].text:find("trainer", 1, true),
     "a held quest without a pin: go to its zone, no trainer text: " .. tostring(fonts[3].text))
+-- a quest stop's title carries its quest's name, once, and only when the game knows it
+do
+    local was, loads = C_QuestLog, 0
+    local NAMES = { [701] = "The Perfect Stout", [702] = "Frosthowl" }
+    C_QuestLog = setmetatable({ GetTitleForQuestID = function(id) return NAMES[id] end,
+        RequestLoadQuestByID = function() loads = loads + 1 end }, { __index = was })
+    check(ns.QuestWords({ id = "b1", title = "6 shimmerweed", turnin = 701 }):find("- The Perfect Stout", 1, true),
+        "the quest's name follows the title")
+    check(ns.QuestWords({ id = "q702", title = "Frosthowl, Grizzled Den" }) == "", "not when the title names it already")
+    check(ns.QuestWords({ id = "end", title = "Trainer" }) == "", "nothing for a stop without a quest")
+    check(ns.QuestWords({ id = "t", title = "Giver", quest = 703 }) == "" and ns.QuestWords({ id = "t", title = "Giver", quest = 703 }) == ""
+        and loads == 1, "an unknown name is asked for once: " .. loads)
+    C_QuestLog = was
+end
 -- quest stops tick themselves off: handed in, or (collect) objectives done; Back can still visit them
 local DONE, FULL = {}, {}
 C_QuestLog = setmetatable({ GetQuestsOnMap = function() return {} end, GetNextWaypoint = function() end,

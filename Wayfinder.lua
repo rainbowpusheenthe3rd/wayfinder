@@ -299,14 +299,16 @@ end
 -- Args:
 --   step: the step; yards, dN, dW: what Yards gave for it.
 -- Returns:
---   the bearing from north, anticlockwise, and the words for the yards line.
+--   the bearing from north, anticlockwise; the words for the yards line; and the yards on foot, where it knows them.
 local function Heading(step, yards, dN, dW)
     local cont, px, py = PlayerWorld()
     if ns.Path and cont then
-        local x, y, rest, kind = ns.Path.Toward(cont, px, py, px + dN, py + dW)
+        local x, y, rest, kind, whole = ns.Path.Toward(cont, px, py, px + dN, py + dW, step and step.above)
         if x then
             return math.atan2(y - py, x - px), ("%d yd%s"):format(rest, kind == "cave" and " to the cave mouth"
-                or kind == "link" and " to the portal" or kind == "near" and ", as near as you can walk" or " on foot")
+                or kind == "inside" and " inside" or kind == "out" and " to the way out"
+                or kind == "link" and " to the portal" or kind == "near" and ", as near as you can walk" or " on foot"),
+                whole
         end
     end
     return math.atan2(dW, dN), ("%d yd"):format(yards)
@@ -895,7 +897,7 @@ local function Update()
         info:SetText("Next starts it again"); nextButton:SetText("Restart")
         return
     end
-    title:SetText(step.title)
+    title:SetText(step.title .. ns.QuestWords(step))
     if run.mode == "gather" then
         -- a gather run: spawn points to sweep. Passing near this spot or any of the next few moves you on past
         -- it, and the end loops back to the start.
@@ -988,14 +990,16 @@ local function Update()
         return
     end
     local yards, dN, dW = Yards(step)
-    if run.live == "quest" and yards and yards <= QUEST_YARDS then ReachQuest(step) end  -- rebuilt next tick or so
+    local way, words, walk
+    if yards then way, words, walk = Heading(step, yards, dN, dW) end
+    local over = walk and walk > yards + 40  -- close on the map but not there: on a cave's roof, or the floor above
+    if run.live == "quest" and yards and yards <= QUEST_YARDS and not over then ReachQuest(step) end  -- rebuilt next tick or so
     if not yards then
         Point(); info:SetText(PlayerWorld() and ("Travel to %s"):format(MapName(step.map)) or "No position here")
-    elseif yards <= ARRIVE_YARDS then
+    elseif yards <= ARRIVE_YARDS and not over then
         Point(); info:SetText("|cff33ff33Arrived|r")
         nextButton:SetText("|cff33ff33Done|r")
     else
-        local way, words = Heading(step, yards, dN, dW)
         Point(way - (GetPlayerFacing() or 0))
         info:SetText(words)
     end
@@ -1591,6 +1595,8 @@ local function FoldNext() Fold(((db.fold or 0) + 1) % 3) end
 -- Click a quest stop's title or note to open that quest in the game's quest log (28 Dec 2026, Luke: "clicking that
 -- should bring up the quest"). Any other stop's text clicks like the rest of Wayfinder.
 
+local asked = {}  -- quests whose names have been asked for
+
 --- The quest the current stop is about.
 -- Returns:
 --   the quest id and the stop, or nil when there is no stop or it isn't about a quest.
@@ -1598,6 +1604,25 @@ function ns.StopQuest()
     local step = Current()
     if not step then return nil end
     return step.quest or step.turnin or tonumber((tostring(step.id or "")):match("^q(%d+)$")), step
+end
+
+--- The name of a stop's quest, to go after its title (1 Jan 2027: "Give the quest name next to the yellow writing").
+-- Args:
+--   step: the stop.
+-- Returns:
+--   the name in white after a dash; or nothing to add, when there's no quest, the title already names it, or the game
+--   hasn't fetched the name yet (it's asked for, and there on a later tick).
+function ns.QuestWords(step)
+    local id = step.quest or step.turnin or tonumber((tostring(step.id or "")):match("^q(%d+)$"))
+    local Q = C_QuestLog
+    if not id or not Q then return "" end
+    local name = Q.GetTitleForQuestID and Call(Q.GetTitleForQuestID, id)
+    if not name or name == "" then
+        if Q.RequestLoadQuestByID and not asked[id] then asked[id] = true Call(Q.RequestLoadQuestByID, id) end
+        return ""
+    end
+    if (step.title or ""):lower():find(name:lower(), 1, true) then return "" end
+    return " |cffffffff- " .. name .. "|r"
 end
 
 --- Opens the current stop's quest in the quest log, or says in chat why it can't.
