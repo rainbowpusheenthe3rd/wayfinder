@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The guide leads you round ground too steep to climb instead of straight at it. It searches for the shortest way on foot (A*) over the slopes and water in the game's own map files, points along it, and counts the yards you'll walk. A place under a hill is reached by its cave mouth. It can't see walls, buildings or trees yet, and points straight at a step indoors, in the big walled cities, or where there's no way on foot. The map isn't in the download: `tools/terrain/build_land.py` makes it from your own game.
+
 - "Today: fun" is now a fresh run each day, made while the game is closed, and another once you've played most of it. It knows what you enjoy, doesn't repeat the last five runs, and may add one dungeon whose boss drops a blueprint that sells, with the chance and today's price. If making one fails, it tries again an hour later instead of waiting for your quest log to change. Dungeon quests the game can't place now lead to the dungeon's entrance; they used to be left out.
 
 - A place can be picked out for one character: Wayfinder switches to it once, the next time that character logs in, and nobody else sees it (`sent.json`, read by tools/today.py).

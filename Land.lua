@@ -1,0 +1,2 @@
+-- Where the ground can be walked, for Path.lua. Empty here: tools/terrain/build_land.py writes your own from your game's
+-- map files. Without it the guide points straight at each step.

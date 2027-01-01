@@ -295,6 +295,23 @@ local function Yards(step)
     end
 end
 
+--- Which way to go to a step: round steep ground where Path.lua knows a way on foot, else straight at it.
+-- Args:
+--   step: the step; yards, dN, dW: what Yards gave for it.
+-- Returns:
+--   the bearing from north, anticlockwise, and the words for the yards line.
+local function Heading(step, yards, dN, dW)
+    local cont, px, py = PlayerWorld()
+    if ns.Path and cont then
+        local x, y, rest, kind = ns.Path.Toward(cont, px, py, px + dN, py + dW)
+        if x then
+            return math.atan2(y - py, x - px), ("%d yd%s"):format(rest, kind == "cave" and " to the cave mouth"
+                or kind == "link" and " to the portal" or kind == "near" and ", as near as you can walk" or " on foot")
+        end
+    end
+    return math.atan2(dW, dN), ("%d yd"):format(yards)
+end
+
 local function MapName(mapID)
     local info = C_Map.GetMapInfo(mapID)
     return info and info.name or ("map " .. mapID)
@@ -939,7 +956,8 @@ local function Update()
         nextButton:SetText("Skip")
         local yards, dN, dW = Yards(step)
         if yards then
-            Point(math.atan2(dW, dN) - (GetPlayerFacing() or 0)); info:SetText(("%d yd"):format(yards))
+            local way, words = Heading(step, yards, dN, dW)
+            Point(way - (GetPlayerFacing() or 0)); info:SetText(words)
         else
             Point(); info:SetText(("Travel to %s"):format(MapName(step.map)))
         end
@@ -977,8 +995,9 @@ local function Update()
         Point(); info:SetText("|cff33ff33Arrived|r")
         nextButton:SetText("|cff33ff33Done|r")
     else
-        Point(math.atan2(dW, dN) - (GetPlayerFacing() or 0))
-        info:SetText(("%d yd"):format(yards))
+        local way, words = Heading(step, yards, dN, dW)
+        Point(way - (GetPlayerFacing() or 0))
+        info:SetText(words)
     end
 end
 
