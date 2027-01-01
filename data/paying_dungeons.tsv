@@ -1,0 +1,14 @@
+# Dungeons whose bosses can drop a campfire blueprint that sells at auction (the drop isn't bound).
+# chance_pct: wow-forever-talent-calculator.com/guides/blueprints, read 2027-01-01; metabot.gg's counts run up to 5 points higher or lower.
+dungeon	level_min	level_max	boss	item	blueprint	chance_pct
+Wailing Caverns	15	25	Lord Serpentis	273087	Journeyman Campfire	6.9
+Wailing Caverns	15	25	Lady Anacondra	273098	Field Guide	6.3
+The Deadmines	18	23	Cookie	273102	Cookie's Feast	7.1
+Shadowfang Keep	22	30	Razorclaw the Butcher	273096	Tanning Rack	7.5
+Shadowfang Keep	22	30	Commander Springvale	273105	Toxin Study	7.6
+Blackfathom Deeps	24	32	Gelihast	273141	Fishing Rack	7.1
+Excavation Site: Wetlands	24	32	Shadetooth	273106	Greenhouse	6.6
+Excavation Site: Wetlands	24	32	Relic Guardian	273097	Rock Garden	6.7
+City of Dalaran	28	33	Unstable Sentinel	273099	Spinning Wheel	7.4
+City of Dalaran	28	33	Shade of the Archmage	273103	Arcane Salvager	6.9
+Krol'dok Stronghold	40	45	Slavecrusher Grox	273101	Expert Campfire	4.2
