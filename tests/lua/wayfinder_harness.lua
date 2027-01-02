@@ -700,6 +700,12 @@ do
     check(first[1] == 1 and first[2] > 0.9 and last[3] > 0.8 and last[2] < 0.5, "yellow first, violet last")
     check(big[1].wide > big[2].wide and big[2].wide > big[3].wide, "and each smaller than the one before")
     check(big[1].level > big[3].level, "the sooner on top where they cross")
+    local plain = small[1].wide
+    ns.Path.Trail = function() return { { -380, -250, 100 }, { -370, -250, 97 }, { -360, -250, 92 }, { -350, -250, 99 } } end
+    ns.Path.Floor = function() return 100 end
+    ns.trail.Draw()
+    check(small[1].wide == plain and small[3].wide < small[4].wide, "a dot on the floor below is smaller than one further on, on yours")
+    ns.Path.Floor = nil
     ns.trailAt = 0; ns.trail.Draw()
     check(not small[1].shown and not big[3].shown, "no way in hand: no dots")
     Minimap, ns.Path, CreateFrame, WorldMapFrame = oldMap, oldPath, oldFrame, oldWorld

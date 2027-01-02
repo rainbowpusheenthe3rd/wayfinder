@@ -193,6 +193,22 @@ def test_down_to_the_raven_claw():
             break
     ahead, whole = path.Rise()
     assert ahead < -2 and -45 < whole < -30, (ahead, whole)
+    heights = [d[3] for d in path.Trail(60, 12).values()]
+    assert path.Floor() - heights[-1] > 30 and path.Floor() - heights[0] < 6, heights
+
+
+@pytest.mark.skipif(not REAL.exists(), reason="the real land is built on Luke's PC only")
+def test_the_floor_is_kept_through_a_reload():
+    """11:39 the same day, at 45.1, 57.6, on the walkway over the chest: 111 yards round, not 26 along the floor below."""
+    def far(height):
+        lua, path = load(REAL.read_text())
+        lua.execute("function IsIndoors() return true end")
+        path.Floor(height)
+        for _ in range(400):
+            got = path.Toward(1, 11831.25 - 57.6 * 33.9375, 3814.58 - 45.1 * 50.9166, 11831.25 - 57.44 * 33.9375, 3814.58 - 45.65 * 50.9166)
+            if isinstance(got, tuple):
+                return got[2]
+    assert far(None) < 40 and 100 < far(1276) < 125
 
 
 def test_a_step_said_to_be_above():

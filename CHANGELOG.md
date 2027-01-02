@@ -8,7 +8,7 @@
 
 - Slopes are judged on the triangles the game draws the ground with, so narrow paths up steep hills are no longer missed.
 
-- The way on foot is drawn as dots on the map and the minimap, from big and yellow where you go next to small and violet at the far end, so you can see why the arrow points away from the pin. In a cave the yards line also says whether to go up or down from here, and how far above or below you the spot is. The yards line says "round the steep ground" when the walk is much longer than the straight line.
+- The way on foot is drawn as dots on the map and the minimap, from big and yellow where you go next to small and violet at the far end, so you can see why the arrow points away from the pin. In a cave, dots on a floor above or below yours are small and faint until you get there. In a cave the yards line also says whether to go up or down from here, and how far above or below you the spot is. The yards line says "round the steep ground" when the walk is much longer than the straight line.
 
 - A camp on a steep shelf is reached from the nearest ground you can walk on. The guide used to lead to a cave mouth up to 300 yards away.
 

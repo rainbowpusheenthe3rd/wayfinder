@@ -295,6 +295,21 @@ local function Yards(step)
     end
 end
 
+--- Remembers which floor of a cave you're on through a reload, where one floor lies over another.
+-- Args:
+--   cont, px, py: where you are.
+function ns.KeepFloor(cont, px, py)
+    if not ns.Path.Floor then return end
+    local f = db.floor
+    if not ns.floorKnown then
+        ns.floorKnown = true
+        if f and f.cont == cont and (f.x - px) ^ 2 + (f.y - py) ^ 2 < 15 ^ 2 then ns.Path.Floor(f.height) end
+    end
+    f = f or {}
+    f.cont, f.x, f.y, f.height = cont, px, py, ns.Path.Floor()
+    db.floor = f
+end
+
 --- Says whether the cave floor goes up or down from here, and how far above or below you the end of the way is.
 -- Args:
 --   kind: the kind of way, from Path.Toward.
@@ -317,6 +332,7 @@ end
 local function Heading(step, yards, dN, dW)
     local cont, px, py = PlayerWorld()
     if ns.Path and cont then
+        ns.KeepFloor(cont, px, py)
         local x, y, rest, kind, whole = ns.Path.Toward(cont, px, py, px + dN, py + dW, step and step.above)
         if x then
             ns.trailAt = GetTime()
@@ -341,13 +357,15 @@ local RAMP = { { 1, 0.95, 0.35 }, { 1, 0.62, 0.15 }, { 0.93, 0.32, 0.45 }, { 0.6
 --- Colours a dot by how far along the way it is, and makes the first ones bigger (2 Jan 2027, where the way out of a mine
 -- passed itself: "work with the colour so it's obvious which are first").
 -- Args:
---   d: the dot; n: its place in the way; count: how many are drawn; size: how wide the first is.
+--   d: the dot, `other` when it's on another floor: half the size and faint; n: its place in the way; count: how many are
+--   drawn; size: how wide the first is.
 function ns.trail.Shade(d, n, count, size)
     local f = count > 1 and (n - 1) / (count - 1) or 0
     local i = math.min(#RAMP - 1, 1 + math.floor(f * (#RAMP - 1)))
     local t, a, b = f * (#RAMP - 1) - (i - 1), RAMP[i], RAMP[i + 1]
     d[2]:SetVertexColor(a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t, 1)
-    size = size * (1 - 0.4 * f)
+    size = size * (1 - 0.4 * f) * (d.other and 0.5 or 1)
+    d:SetAlpha(d.other and 0.45 or 1)
     d:SetSize(size, size)
     for k = 1, 2 do d[k]:SetSize(size * d[k].part, size * d[k].part) end
     d:SetFrameLevel((d:GetParent():GetFrameLevel() or 1) + 1 + count - n)   -- where the way crosses itself, the sooner is on top
@@ -392,6 +410,17 @@ function ns.trail.OnMap(map, cont, x, y)
     if across >= 0 and across <= 1 and down >= 0 and down <= 1 then return across, down end
 end
 
+--- Whether a place on the way is on another floor than you (2 Jan 2027: a ramp turned back under itself in Ban'ethil, and
+-- the two floors' dots made a knot).
+-- Args:
+--   p: the place, from Path.Trail; n: its place in the way. The first two always count as your floor.
+-- Returns:
+--   true or false.
+function ns.trail.OtherFloor(p, n)
+    local here = ns.Path.Floor and ns.Path.Floor()
+    return n > 2 and here and p[3] and math.abs(p[3] - here) > 6 or false
+end
+
 --- Draws the way in hand on the minimap, and on the big map while it's open. Called every tick.
 function ns.trail.Draw()
     local T = ns.trail
@@ -407,11 +436,12 @@ function ns.trail.Draw()
         local pixels = (Minimap:GetWidth() or 140) / 2 / yards
         local turn = GetCVar and GetCVar("rotateMinimap") == "1" and GetPlayerFacing() or 0
         local cos, sin = math.cos(turn), math.sin(turn)
-        for _, p in ipairs(way) do
+        for n, p in ipairs(way) do
             local up, right = p[1] - px, py - p[2]
             if up * up + right * right < (0.93 * yards) ^ 2 then
                 used = used + 1
                 local d = T.Dot(T.small, used, T.near)
+                d.other = T.OtherFloor(p, n)
                 d:ClearAllPoints()
                 d:SetPoint("CENTER", Minimap, "CENTER", (right * cos + up * sin) * pixels, (up * cos - right * sin) * pixels)
                 d:Show()
@@ -428,11 +458,12 @@ function ns.trail.Draw()
         T.far:SetFrameLevel(levels and levels:GetValidFrameLevel("PIN_FRAME_LEVEL_FLIGHT_POINT") or 2020)
         local w, h = canvas:GetSize()
         local size = 11 / math.max(0.01, WorldMapFrame:GetCanvasScale())
-        for _, p in ipairs(map and way or {}) do
+        for n, p in ipairs(map and way or {}) do
             local across, down = T.OnMap(map, cont, p[1], p[2])
             if across then
                 used = used + 1
                 local d = T.Dot(T.big, used, T.far)
+                d.other = T.OtherFloor(p, n)
                 d:ClearAllPoints()
                 d:SetPoint("CENTER", canvas, "TOPLEFT", across * w, -down * h)
                 d:Show()

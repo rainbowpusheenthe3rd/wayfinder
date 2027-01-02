@@ -466,7 +466,7 @@ end
 -- Args:
 --   most: the most places wanted; gap: the fewest yards between two of them.
 -- Returns:
---   a list of { x, y } in world yards from where you are to the step, evenly spaced; empty when there's no way in hand.
+--   a list of { x, y, height in a cave } in world yards from where you are to the step, evenly spaced; empty when there's no way in hand.
 function Path.Trail(most, gap)
     local out, way = {}, now.way
     if not way or now.inside or now.state == "straight" then return out end
@@ -476,11 +476,21 @@ function Path.Trail(most, gap)
     for i = now.at + 1, #way do
         if now.left[i] <= due and #out < most - 1 then
             local x, y = Middle(way[i][1], way[i][2])
-            out[#out + 1], due = { x, y }, now.left[i] - step
+            out[#out + 1], due = { x, y, way[i][3] }, now.left[i] - step
         end
     end
-    if now.kind ~= "link" then out[#out + 1] = { now.tx, now.ty } end
+    if now.kind ~= "link" then out[#out + 1] = { now.tx, now.ty, way[#way][3] } end
     return out
+end
+
+--- The height of the cave floor you're on, worked out from the way you came, as the game won't tell it.
+-- Args:
+--   height: the floor to start from, after a reload; leave out to only ask.
+-- Returns:
+--   the height, or nil outside caves.
+function Path.Floor(height)
+    if height then now.height = height end
+    return now.height
 end
 
 --- How the floor of the cave you're in rises and falls along the way (2 Jan 2027: "up and down not obvious").
