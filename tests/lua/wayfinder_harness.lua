@@ -518,6 +518,24 @@ Slash("next"); FULL[782] = true; Fire("QUEST_LOG_UPDATE"); Tick()
 check(Title():find("^Giver") and Title():find("done|r", 1, true), "objectives done: on to the giver: " .. tostring(Title()))
 FULL[783] = true; Fire("QUEST_TURNED_IN", 782); Tick()
 check(Title():find("^Pick"), "the giver's stop goes with its quest; one not marked collect waits for its hand-in: " .. tostring(Title()))
+-- a stop that gives quests is over once they're all in the log; a hand-in that gives the next waits for that one too
+local HELD, HANDED = {}, {}
+C_QuestLog = setmetatable({ GetQuestsOnMap = function() return {} end, GetNextWaypoint = function() end,
+    GetLogIndexForQuestID = function(id) return HELD[id] end, IsComplete = function() return false end,
+    IsQuestFlaggedCompleted = function(id) return HANDED[id] or false end }, { __index = realQ })
+Load({ { id = "today-fun", name = "Today: fun", today = true, steps = {
+    { id = "t1", map = 1439, x = 30, y = 40, title = "Two to take", quest = 791, takes = { 791, 792 } },
+    { id = "h1", map = 1439, x = 31, y = 40, title = "Hand one in", turnin = 791, takes = 793 },
+    { id = "t2", map = 1439, x = 32, y = 40, title = "Had already", quest = 794, takes = 794 },
+    { id = "e1", map = 1439, x = 33, y = 40, title = "End" } } } }, "day4c")
+HELD[791] = 1; Fire("QUEST_LOG_UPDATE"); Tick()
+check(Title():find("^Two to take"), "one of two taken: it stays: " .. tostring(Title()))
+HELD[792] = 2; Fire("QUEST_LOG_UPDATE"); Tick()
+check(Title():find("^Hand one in"), "both taken: on to the next: " .. tostring(Title()))
+HANDED[791], HELD[791] = true, nil; Fire("QUEST_TURNED_IN", 791); Tick()
+check(Title():find("^Hand one in"), "handed in, the follow-up not taken yet: it stays: " .. tostring(Title()))
+HANDED[794], HELD[793] = true, 1; Fire("QUEST_LOG_UPDATE"); Tick()
+check(Title():find("^End"), "follow-up taken: on, and past a stop whose quest was done before: " .. tostring(Title()))
 C_QuestLog = realQ
 -- the map pin comes down near the spot (14 Dec: it hid a quest giver's "?"), and goes back up once you walk off
 local wp

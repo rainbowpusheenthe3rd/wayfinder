@@ -1177,7 +1177,21 @@ function ns.HandedIn(id)
     return ns.handedIn[id] or (Q and Q.IsQuestFlaggedCompleted and Call(Q.IsQuestFlaggedCompleted, id) == true) or false
 end
 
---- Moves the current run past every stop in a row whose quest is finished with.
+--- Whether every quest a stop gives you is in your log, or already handed in.
+-- Args:
+--   step: the stop; `takes` is one quest id or a list of them.
+-- Returns:
+--   true or false; true for a stop that gives none.
+function ns.QuestsTaken(step)
+    local Q = C_QuestLog
+    for _, id in ipairs(type(step.takes) == "table" and step.takes or { step.takes }) do
+        local held = Q and Q.GetLogIndexForQuestID and Call(Q.GetLogIndexForQuestID, id)
+        if not held and not ns.HandedIn(id) then return false end
+    end
+    return true
+end
+
+--- Moves the current run past every stop in a row whose quests are handed in, done or picked up, as the stop asks.
 function ns.QuestCheck()
     local moved, Q = false, C_QuestLog
     for _ = 1, 30 do
@@ -1185,10 +1199,10 @@ function ns.QuestCheck()
         if not step or run.live then break end
         local id = step.turnin or tonumber((step.id or ""):match("^q(%d+)$"))
         local key = run.id .. "/" .. tostring(step.id)
-        if not id or ns.movedOn[key] then break end
-        local over = ns.HandedIn(id)
+        if not (id or step.takes) or ns.movedOn[key] then break end
+        local done = step.takes and not step.turnin or ns.HandedIn(id)
             or (step.collect and Q and Q.IsComplete and Call(Q.IsComplete, id) == true)
-        if not over then break end
+        if not (done and ns.QuestsTaken(step)) then break end
         ns.movedOn[key], moved = true, true
         SetAt(run, Steps(run)[n + 1])
     end

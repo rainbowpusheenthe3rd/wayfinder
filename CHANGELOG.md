@@ -12,7 +12,7 @@
 
 - A camp on a steep shelf is reached from the nearest ground you can walk on. The guide used to lead to a cave mouth up to 300 yards away.
 
-- A quest stop's title carries the name of its quest. Once everything it asks for is done the name turns green with a tick and "done", or "handed in" after that. A quest you haven't picked up says "(not in your log)", or which stop gives it when the run has one.
+- A quest stop's title carries the name of its quest. Once everything it asks for is done the name turns green with a tick and "done", or "handed in" after that. Stops where you pick quests up move on by themselves once you have them all, and a hand-in waits until you've taken the quest that follows. A quest you haven't picked up says "(not in your log)", or which stop gives it when the run has one.
 
 - "Today: fun" is now a fresh run each day, made while the game is closed, and another once you've played most of it. It knows what you enjoy, doesn't repeat the last five runs, and may add one dungeon whose boss drops a blueprint that sells, with the chance and today's price. If making one fails, it tries again an hour later instead of waiting for your quest log to change. Dungeon quests the game can't place now lead to the dungeon's entrance; they used to be left out.
 
