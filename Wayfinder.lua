@@ -1645,6 +1645,10 @@ function ns.QuestWords(step)
         return (name ~= "" and " |cff33ff33" .. name .. "|r" or "")
             .. " |TInterface\\RaidFrame\\ReadyCheck-Ready:14|t |cff33ff33" .. state .. "|r"
     end
+    -- a stop to hand in a quest you never took (2 Jan 2027: "Do I not have the quest"): say so, don't just name it
+    if step.turnin and Q.GetLogIndexForQuestID and not Call(Q.GetLogIndexForQuestID, id) then
+        return (name ~= "" and " |cffffffff" .. name .. "|r" or "") .. " |cffff9933(not in your log)|r"
+    end
     return name ~= "" and (" |cffffffff" .. name .. "|r") or ""
 end
 

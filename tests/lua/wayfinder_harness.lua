@@ -474,6 +474,13 @@ do
         IsQuestFlaggedCompleted = function(id) return handed[id] or false end }, { __index = was })
     local stop = { id = "b1", title = "6 shimmerweed", turnin = 701 }
     check(not ns.QuestWords(stop):find("33ff33", 1, true), "a quest with work left isn't marked")
+    local held = C_QuestLog.GetLogIndexForQuestID
+    C_QuestLog.GetLogIndexForQuestID = function() end
+    check(ns.QuestWords(stop):find("not in your log", 1, true), "a quest you never took says so")
+    check(not ns.QuestWords({ id = "t", title = "Giver", quest = 701 }):find("not in your log", 1, true), "but not at a stop to take it")
+    C_QuestLog.GetLogIndexForQuestID = function() return 1 end
+    check(not ns.QuestWords(stop):find("not in your log", 1, true), "nor once it's in your log")
+    C_QuestLog.GetLogIndexForQuestID = held
     ready[701] = true
     local words = ns.QuestWords(stop)
     check(words:find("33ff33- The Perfect Stout", 1, true) and words:find("ReadyCheck", 1, true) and words:find("done|r", 1, true),
