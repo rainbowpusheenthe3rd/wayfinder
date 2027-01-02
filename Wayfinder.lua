@@ -295,6 +295,20 @@ local function Yards(step)
     end
 end
 
+--- Says whether the cave floor goes up or down from here, and how far above or below you the end of the way is.
+-- Args:
+--   kind: the kind of way, from Path.Toward.
+-- Returns:
+--   the words, starting with a comma; "" outside caves.
+function ns.RiseWords(kind)
+    local ahead, whole
+    if kind == "inside" or kind == "out" then ahead, whole = ns.Path.Rise() end
+    if not ahead then return "" end
+    local words = ahead <= -2 and ", go down" or ahead >= 2 and ", go up" or ", level here"
+    if math.abs(whole) < 4 then return words end
+    return ("%s: it's %d yd %s you"):format(words, math.floor(math.abs(whole) + 0.5), whole < 0 and "below" or "above")
+end
+
 --- Which way to go to a step: round steep ground where Path.lua knows a way on foot, else straight at it.
 -- Args:
 --   step: the step; yards, dN, dW: what Yards gave for it.
@@ -309,7 +323,8 @@ local function Heading(step, yards, dN, dW)
             local round = kind == "there" and rest > 1.4 * yards and rest > yards + 60
             return math.atan2(y - py, x - px), ("%d yd%s"):format(rest, round and " on foot, round the steep ground" or kind == "cave" and " to the cave mouth"
                 or kind == "inside" and " inside" or kind == "out" and " to the way out"
-                or kind == "link" and " to the portal" or kind == "near" and ", as near as you can walk" or " on foot"),
+                or kind == "link" and " to the portal" or kind == "near" and ", as near as you can walk" or " on foot")
+                .. ns.RiseWords(kind),
                 whole
         end
     end

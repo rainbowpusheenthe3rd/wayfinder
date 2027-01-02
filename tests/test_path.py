@@ -165,6 +165,36 @@ def test_out_of_a_cave():
     assert got[3] == "out" and got[1] > middle(10, 26)[1], got
 
 
+def test_says_up_and_down():
+    """In the cave the floor ahead and the end are measured from where you stand; on open ground nothing is said."""
+    lua, path = den()
+    lua.execute("clock = 1 function IsIndoors() return true end")
+    path.Toward(1, *middle(10, 8), *middle(10, 26))
+    ahead, whole = path.Rise()
+    assert -10 < whole <= ahead <= -5, (ahead, whole)
+    path.Toward(1, *middle(10, 26), *middle(20, 26))
+    ahead, whole = path.Rise()
+    assert abs(ahead) < 1 and whole > 10, (ahead, whole)
+    lua, path = den()
+    lua.execute("clock = 1")
+    path.Toward(1, *middle(20, 20), *middle(10, 20), True)
+    assert path.Rise() is None
+
+
+@pytest.mark.skipif(not REAL.exists(), reason="the real land is built on Luke's PC only")
+def test_down_to_the_raven_claw():
+    """2 January 2027, 11:36, Ban'ethil Barrow Den at 44.1, 59.5: it's down all the way, to about 37 yards below."""
+    def at(x, y):
+        return 11831.25 - y * 33.9375, 3814.58 - x * 50.9166
+    lua, path = load(REAL.read_text())
+    lua.execute("function IsIndoors() return true end")
+    for _ in range(400):
+        if isinstance(path.Toward(1, *at(44.1, 59.5), *at(45.65, 57.44)), tuple):
+            break
+    ahead, whole = path.Rise()
+    assert ahead < -2 and -45 < whole < -30, (ahead, whole)
+
+
 def test_a_step_said_to_be_above():
     """A step marked above is on the hill, and the cave under it is ignored."""
     lua, path = den()

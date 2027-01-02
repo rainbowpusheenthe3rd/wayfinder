@@ -483,6 +483,23 @@ function Path.Trail(most, gap)
     return out
 end
 
+--- How the floor of the cave you're in rises and falls along the way (2 Jan 2027: "up and down not obvious").
+-- Returns:
+--   the yards up (below 0: down) over the next 30 yards of the way, and up to where it ends or leaves the cave; or
+--   nothing outside caves, where heights aren't kept.
+function Path.Rise()
+    local way, at = now.way, now.at
+    local from = way and way[at] and way[at][3]
+    if not from or now.inside or now.state == "straight" then return end
+    local ahead, last = nil, from
+    for i = at + 1, #way do
+        if not way[i][3] then break end
+        last = way[i][3]
+        if not ahead and now.left[at] - now.left[i] >= 30 then ahead = last - from end
+    end
+    return ahead or last - from, last - from
+end
+
 --- Which way to go now, called every tick. All places are world yards on one continent.
 -- Args:
 --   cont: the continent; px, py: you; tx, ty: the step; above: true when the step is on top of a cave, not in it.

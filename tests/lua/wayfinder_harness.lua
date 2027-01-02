@@ -685,6 +685,11 @@ do
         GetCanvas = function() return Region({ GetSize = function() return 1000, 500 end }) end })
     player.map, player.x, player.y = 1439, 0.25, 0.40   -- world -400 north, -250 west
     ns.Path = { Trail = function() return { { -300, -250 }, { -400, -350 }, { -400, -750 } } end }
+    local up, whole = -5, -37
+    ns.Path.Rise = function() return up, whole end
+    check(ns.RiseWords("inside") == ", go down: it's 37 yd below you", "says which way the ramp goes: " .. ns.RiseWords("inside"))
+    up, whole = 3, 2
+    check(ns.RiseWords("out") == ", go up" and ns.RiseWords("there") == "", "nothing about a few yards, or on open ground")
     ns.trailAt = GetTime(); ns.trail.Draw()
     local small, big = ns.trail.small, ns.trail.big
     check(small[1].at[2] == 0 and small[1].at[3] > 40 and small[1].at[3] < 45, "100 yards north is up on the minimap: " .. small[1].at[3])
