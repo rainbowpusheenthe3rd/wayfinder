@@ -231,6 +231,14 @@ def test_out_of_ironforge():
         assert isinstance(way, tuple) and way[3] == "out" and 1200 < way[4] < 2400, (spot, way)
 
 
+def test_up_the_narrow_path_to_farsen():
+    """The camp over the quarry is reached by its own path, which a stricter look at the slopes had lost."""
+    lua, path = load(REAL.read_text())
+    length, kinds, end = follow(lua, path, 0, dun(63.3, 57.7), dun(64.87, 58.47), False)
+    assert kinds == ["there"] and length < 130 and math.dist(end, dun(64.87, 58.47)) < 25, (length, kinds, end)
+
+
+@pytest.mark.skipif(not REAL.exists(), reason="the real land is built on Luke's PC only")
 def test_the_mountain_by_the_pools():
     """From the Pools of Arlithrien to a place in the den: round the west and north of the mountain, in at the mouth and along."""
     lua, path = load(REAL.read_text())

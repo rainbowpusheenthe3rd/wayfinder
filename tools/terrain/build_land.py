@@ -53,18 +53,48 @@ def pack_cells(cells: np.ndarray) -> str:
     return "".join(out)
 
 
+def find_walkable(sides: np.ndarray) -> np.ndarray:
+    """Which cells of a continent can be walked.
+
+    A cell counts when three of its four triangles can be climbed. One with two that touch counts as well, so narrow
+    paths aren't lost, but only where that joins it to no neighbour you couldn't really step over to. (2 Jan 2027: the
+    way up to a camp was lost. On 4,800 walks in Dun Morogh this came within 5% of walking the triangles themselves.)
+
+    Args:
+        sides: a bit for each triangle that can be climbed: 1 north, 2 east, 4 south, 8 west.
+
+    Returns:
+        a boolean for each cell.
+    """
+    count = np.unpackbits(sides[..., None], axis=-1).sum(-1, dtype=np.uint8)
+    walk = count >= 3
+    two = (count == 2) & (sides != 5) & (sides != 10)
+
+    def lies(near):
+        """Cells with a walkable neighbour that there's no way to step over to."""
+        bad = np.zeros_like(near)
+        for bit, back, axis, step in ((1, 4, 0, 1), (4, 1, 0, -1), (2, 8, 1, -1), (8, 2, 1, 1)):
+            bad |= np.roll(near, step, axis) & ~((sides & bit > 0) & (np.roll(sides, step, axis) & back > 0))
+        return bad
+
+    walk = walk | two & ~lies(walk | two)
+    place = (np.arange(sides.shape[0])[:, None] + 2 * np.arange(sides.shape[1])) % 5
+    for turn in range(5):                       # never two neighbours in one turn, so each sees the last one's answer
+        walk |= two & ~walk & (place == turn) & ~lies(walk)
+    return walk
+
+
 def read_tile(client, number: int):
-    """Returns one tile's cells before its neighbours are considered (0, 1, 2 or 3), its heights and its holes."""
+    """Returns one tile's cells before its slopes are judged (0, 2 or 3), its climbable sides, its heights and holes."""
     heights, holes, water = read_ground(client.read_file(number))
     middle = (heights[:-1, :-1] + heights[1:, 1:]) / 2
     depth = water - middle
-    fine_ok = (slope_of(heights) <= STEEPEST) & ~holes | (depth > SWIM_DEPTH)
     four = lambda a: a.reshape(N, 2, N, 2).sum((1, 3))  # noqa: E731
-    cells = (four(fine_ok) >= 3).astype(np.uint8)
-    cells[(four(depth > SWIM_DEPTH) >= 2) & (cells > 0)] = 2
-    cells[four(depth > SEA_DEPTH) >= 2] = 0
-    cells[four(holes) >= 2] = 3
-    return cells, heights, holes
+    swim, sea, holed = four(depth > SWIM_DEPTH) >= 2, four(depth > SEA_DEPTH) >= 2, four(holes) >= 2
+    climb = (slope_of(heights) <= STEEPEST) | swim[..., None]
+    sides = (climb * np.array([1, 2, 4, 8], np.uint8)).sum(-1, dtype=np.uint8)
+    sides[sea | holed] = 0
+    return np.where(holed, 3, np.where(swim & ~sea, 2, 0)).astype(np.uint8), sides, heights, holes
 
 
 def letters_of(number: int, count: int) -> str:
@@ -124,12 +154,14 @@ def build_continent(client, name: str, cache: Path) -> tuple[dict, int, list]:
     """Returns {tile number: (cells packed, countries)}, how many countries there are, and the caves packed."""
     tiles = {k: v[0] for k, v in list_tiles(client, name).items() if client.has_file(v[0])}
     world = np.zeros((64 * N, 64 * N), np.uint8)
+    sides = np.zeros_like(world)
     heights, holes = {}, {}
     for (r, c), number in tiles.items():
-        cells, heights[r, c], hole = read_tile(client, number)
-        world[r * N:(r + 1) * N, c * N:(c + 1) * N] = cells
+        here = slice(r * N, (r + 1) * N), slice(c * N, (c + 1) * N)
+        world[here], sides[here], heights[r, c], hole = read_tile(client, number)
         if hole.any():
             holes[r, c] = hole
+    world[find_walkable(sides) & (world == 0)] = 1
     open_ = (world == 1) | (world == 2)
     country, count = ndimage.label(open_)
     caves, same = join_caves(client, list_tiles(client, name), heights, holes, open_, country, cache)

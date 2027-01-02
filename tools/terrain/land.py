@@ -88,8 +88,16 @@ def _read_water(b: bytes, water: np.ndarray) -> None:
 
 
 def slope_of(heights: np.ndarray) -> np.ndarray:
-    """Steepness of each cell, as rise over run, from the heights of its four corners."""
-    a, b, c, d = heights[:-1, :-1], heights[:-1, 1:], heights[1:, :-1], heights[1:, 1:]
-    dx = np.maximum(abs(b - a), abs(d - c)) / CELL
-    dy = np.maximum(abs(c - a), abs(d - b)) / CELL
-    return np.hypot(dx, dy)
+    """Steepness, as rise over run, of the four triangles the game draws each square of ground with.
+
+    Args:
+        heights: a tile's 257 by 257 heights, as read_ground gives them: corners on even places, middles on odd ones.
+
+    Returns:
+        128 by 128 by 4: each square's north, east, south and west triangle, which meet at its middle.
+    """
+    corner, middle = heights[::2, ::2], heights[1::2, 1::2]
+    nw, ne, sw, se = corner[:-1, :-1], corner[:-1, 1:], corner[1:, :-1], corner[1:, 1:]
+    square = 2 * CELL
+    return np.stack([np.hypot((b - a) / square, (middle - (a + b) / 2) / (square / 2))
+                     for a, b in ((nw, ne), (ne, se), (sw, se), (nw, sw))], -1)
