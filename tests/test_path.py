@@ -213,6 +213,24 @@ def test_the_grizzled_den():
 
 
 @pytest.mark.skipif(not REAL.exists(), reason="the real land is built on Luke's PC only")
+def iron(x: float, y: float) -> tuple[float, float]:
+    """The world place of a spot on Ironforge's map."""
+    return -4569.24 - y * 5.276, -713.59 - x * 7.906
+
+
+@pytest.mark.skipif(not REAL.exists(), reason="needs the map made from the game's files")
+def test_out_of_ironforge():
+    """The game calls Ironforge outdoors: the guide still leads out by the gate, not through the mountain."""
+    lua, path = load(REAL.read_text())
+    lua.execute("function IsIndoors() return false end C_Map = { GetBestMapForUnit = function() return 1455 end }")
+    for spot in ((44.6, 83.8), (39.5, 57.5), (25, 74)):
+        for _ in range(600):
+            way = path.Toward(0, *iron(*spot), *dun(63.1, 49.9))
+            if isinstance(way, tuple):
+                break
+        assert isinstance(way, tuple) and way[3] == "out" and 1200 < way[4] < 2400, (spot, way)
+
+
 def test_the_mountain_by_the_pools():
     """From the Pools of Arlithrien to a place in the den: round the west and north of the mountain, in at the mouth and along."""
     lua, path = load(REAL.read_text())

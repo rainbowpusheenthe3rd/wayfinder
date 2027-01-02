@@ -36,6 +36,7 @@ local UNDER = 1e8        -- a node's number is this, plus its cave's times ROOM,
 local ROOM = 100000
 local LEDGE = 8          -- cells off the walkable ground that a step or you may stand, on a shelf or among rocks
 local REACH = 8          -- yards from a step to the nodes that count as being there
+local BURIED = { [1455] = true, [1458] = true }   -- Ironforge and the Undercity: cities inside the ground
 local STRIDE = 10        -- yards ahead to point in a cave
 
 -- Places the game moves you between by itself: { continent, x, y, x, y }, both ways
@@ -412,11 +413,27 @@ Path.Search, Path.Aim = Search, Aim
 -- the step in hand: { key, cont, tx, ty, above, state, way, left, mouths, at, kind, job, tried, height }
 local now = {}
 
-local function Inside() return IsIndoors and IsIndoors() and true or false end
+--- Whether you're on a cave's floor and not on the hill over it.
+-- The game says so for dens and mines, but calls Ironforge outdoors (2 Jan 2027: the arrow pointed through the
+-- mountain). There the map you're on tells, and elsewhere the ground itself: nobody stands on rock too steep to walk
+-- with a floor right under it.
+-- Args:
+--   cont, px, py: where you are.
+-- Returns:
+--   true or false.
+local function Inside(cont, px, py)
+    if IsIndoors and IsIndoors() then return true end
+    local map = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+    if issecretvalue and issecretvalue(map) then map = nil end
+    local r, c = Cell(px, py)
+    if not (map and BURIED[map]) and Near(r, c, 2, function(a, b) return Open(cont, a, b) end) then return false end
+    local n = Below(cont, px, py, 6)[1]
+    return n and n.deep and true or false
+end
 
 local function Begin(px, py)
     now.tried, now.job = GetTime(), nil
-    local start, goals, gr, gc, kind = Aim(now.cont, px, py, now.tx, now.ty, Inside(), now.above, now.height)
+    local start, goals, gr, gc, kind = Aim(now.cont, px, py, now.tx, now.ty, Inside(now.cont, px, py), now.above, now.height)
     if not start then now.state, now.way = "straight", nil return end
     now.kind, now.state = kind, now.way and "ready" or "working"
     now.job = coroutine.create(function() return Search(now.cont, start, goals, gr, gc) end)
@@ -491,7 +508,7 @@ function Path.Toward(cont, px, py, tx, ty, above)
     end
     if not now.way or now.inside then return end
     local pr, pc = 32 * N - px / CELL - 0.5, 32 * N - py / CELL - 0.5
-    local way, best, score, at, inside = now.way, nil, nil, now.at, Inside()
+    local way, best, score, at, inside = now.way, nil, nil, now.at, Inside(cont, px, py)
     for i = math.max(1, now.at - 15), math.min(#way, now.at + 60) do
         -- on the hill you aren't at the nodes under it, and in the cave you aren't at the cells over it
         -- and a tunnel or a winding stair may pass over itself, so in a cave a place further along the way has to be
