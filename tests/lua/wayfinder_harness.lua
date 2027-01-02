@@ -477,6 +477,10 @@ do
     local held = C_QuestLog.GetLogIndexForQuestID
     C_QuestLog.GetLogIndexForQuestID = function() end
     check(ns.QuestWords(stop):find("not in your log", 1, true), "a quest you never took says so")
+    NOPLACE[1].steps[2].takes = { 700, 701 }
+    check(ns.GiverStop(701) == 2 and not ns.GiverStop(999), "finds the stop that gives a quest")
+    check(ns.QuestWords(stop):find("(not picked up yet: stop 2)", 1, true), "and the label names it: " .. ns.QuestWords(stop))
+    NOPLACE[1].steps[2].takes = nil
     check(not ns.QuestWords({ id = "t", title = "Giver", quest = 701 }):find("not in your log", 1, true), "but not at a stop to take it")
     C_QuestLog.GetLogIndexForQuestID = function() return 1 end
     check(not ns.QuestWords(stop):find("not in your log", 1, true), "nor once it's in your log")

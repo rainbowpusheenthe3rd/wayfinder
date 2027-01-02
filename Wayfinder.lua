@@ -1740,6 +1740,21 @@ function ns.QuestState(id)
     if not Secret(done) and done == true then return "done" end
 end
 
+--- The stop of the current run where a quest is picked up (2 Jan 2027: five stops in a den said "not in your log" and
+-- none said that the druid at stop 2 gives the quest).
+-- Args:
+--   id: the quest.
+-- Returns:
+--   the stop's number, or nil when no stop says it gives the quest (`takes`, one id or a list).
+function ns.GiverStop(id)
+    local run = ActiveRun()
+    for n, s in ipairs(run and Steps(run) or {}) do
+        for _, given in ipairs(type(s.takes) == "table" and s.takes or { s.takes }) do
+            if given == id then return n end
+        end
+    end
+end
+
 --- The name of a stop's quest, to go after its title (1 Jan 2027: "Give the quest name next to the yellow writing"),
 -- marked once it's finished ("if I have definitely done the quest can you mark/highlight/colour change it").
 -- Args:
@@ -1768,7 +1783,9 @@ function ns.QuestWords(step)
     end
     -- a stop to hand in a quest you never took (2 Jan 2027: "Do I not have the quest"): say so, don't just name it
     if step.turnin and Q.GetLogIndexForQuestID and not Call(Q.GetLogIndexForQuestID, id) then
-        return (name ~= "" and " |cffffffff" .. name .. "|r" or "") .. " |cffff9933(not in your log)|r"
+        local giver = ns.GiverStop(id)
+        return (name ~= "" and " |cffffffff" .. name .. "|r" or "") .. " |cffff9933("
+            .. (giver and "not picked up yet: stop " .. giver or "not in your log") .. ")|r"
     end
     return name ~= "" and (" |cffffffff" .. name .. "|r") or ""
 end
