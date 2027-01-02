@@ -1132,7 +1132,9 @@ local function Update()
         end
         return
     end
-    learn:SetText(step.learn and ("|cff33ff33Learn:|r " .. step.learn) or (step.note or ""))
+    local passed, far = ns.ReadyBehind(run, step)
+    learn:SetText(passed and ("|cff33ff33Passed, and ready to hand in:|r %s, %d yd. Back goes to it"):format(passed.title, far)
+        or step.learn and ("|cff33ff33Learn:|r " .. step.learn) or (step.note or ""))
     nextButton:SetText("Next")
     if run.id == "catch-up" and db.parked then
         Point(); title:SetText("|cffffd100Parked for the queue|r"); info:SetText("It picks up here when you're back")
@@ -1235,6 +1237,27 @@ function ns.QuestsTaken(step)
         if not held and not ns.HandedIn(id) then return false end
     end
     return true
+end
+
+--- The nearest stop already passed in a run whose quest is ready to hand in, close by (2 Jan 2027: two were waiting in
+-- Dolanaar while the guide led to a portal 1,754 yards off).
+-- Args:
+--   run: the run; step: the stop in hand.
+-- Returns:
+--   the stop and the yards to it, or nil when there's none within 400 yards.
+function ns.ReadyBehind(run, step)
+    local Q, best, near = C_QuestLog, nil, 400
+    if run.live or not (Q and Q.IsComplete and Q.GetLogIndexForQuestID) then return end
+    for _, s in ipairs(Steps(run)) do
+        if s.id == step.id then break end
+        local id = s.turnin
+        if id and id ~= step.turnin and not s.collect and not ns.HandedIn(id) and Call(Q.GetLogIndexForQuestID, id)
+            and Call(Q.IsComplete, id) == true then
+            local yards = Yards(s)
+            if yards and yards < near then best, near = s, yards end
+        end
+    end
+    return best, best and near
 end
 
 --- Moves the current run past every stop in a row whose quests are handed in, done or picked up, as the stop asks.

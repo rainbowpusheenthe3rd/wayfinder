@@ -537,6 +537,25 @@ check(Title():find("^Hand one in"), "handed in, the follow-up not taken yet: it 
 HANDED[794], HELD[793] = true, 1; Fire("QUEST_LOG_UPDATE"); Tick()
 check(Title():find("^End"), "follow-up taken: on, and past a stop whose quest was done before: " .. tostring(Title()))
 C_QuestLog = realQ
+-- a hand-in passed by and ready is named while it's close
+do
+    local full = { [795] = true }
+    C_QuestLog = setmetatable({ GetQuestsOnMap = function() return {} end, GetNextWaypoint = function() end,
+        GetLogIndexForQuestID = function() return 1 end, IsComplete = function(id) return full[id] or false end,
+        IsQuestFlaggedCompleted = function() return false end }, { __index = realQ })
+    Load({ { id = "today-fun", name = "Today: fun", today = true, steps = {
+        { id = "h1", map = 1439, x = 30, y = 40, title = "Byancie", turnin = 795 },
+        { id = "h2", map = 1439, x = 30, y = 41, title = "Aldria", turnin = 796 },
+        { id = "e1", map = 1439, x = 33, y = 40, title = "End", note = "On" } } } }, "day4d")
+    local run = { steps = ns.RUNS[1].steps, id = "today-fun" }
+    player.map, player.x, player.y = 1439, 0.29, 0.40
+    local s, yards = ns.ReadyBehind(run, { id = "e1" })
+    check(s and s.id == "h1" and yards < 100, "the one that's ready, not the one that isn't")
+    check(not ns.ReadyBehind(run, { id = "h1" }), "a stop still to come isn't behind")
+    player.x = 0.90
+    check(not ns.ReadyBehind(run, { id = "e1" }), "and not from across the zone")
+    C_QuestLog = realQ
+end
 -- the map pin comes down near the spot (14 Dec: it hid a quest giver's "?"), and goes back up once you walk off
 local wp
 C_Map.SetUserWaypoint = function(pt) wp = pt end
