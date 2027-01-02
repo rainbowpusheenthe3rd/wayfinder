@@ -321,12 +321,29 @@ end
 ns.trail = { big = {}, small = {}, maps = {} }
 local VIEW = { [true] = { 150, 120, 90, 60, 40, 25 }, [false] = { 233, 200, 167, 133, 100, 67 } }  -- minimap yards by zoom
 
---- One dot of a trail, made when first needed: yellow on a dark ring, so it shows on snow and on woods.
+local RAMP = { { 1, 0.95, 0.35 }, { 1, 0.62, 0.15 }, { 0.93, 0.32, 0.45 }, { 0.62, 0.36, 0.9 } }
+
+--- Colours a dot by how far along the way it is, and makes the first ones bigger (2 Jan 2027, where the way out of a mine
+-- passed itself: "work with the colour so it's obvious which are first").
 -- Args:
---   dots: the list it belongs to; n: which; layer: the frame to draw on; size: how wide.
+--   d: the dot; n: its place in the way; count: how many are drawn; size: how wide the first is.
+function ns.trail.Shade(d, n, count, size)
+    local f = count > 1 and (n - 1) / (count - 1) or 0
+    local i = math.min(#RAMP - 1, 1 + math.floor(f * (#RAMP - 1)))
+    local t, a, b = f * (#RAMP - 1) - (i - 1), RAMP[i], RAMP[i + 1]
+    d[2]:SetVertexColor(a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t, 1)
+    size = size * (1 - 0.4 * f)
+    d:SetSize(size, size)
+    for k = 1, 2 do d[k]:SetSize(size * d[k].part, size * d[k].part) end
+    d:SetFrameLevel((d:GetParent():GetFrameLevel() or 1) + 1 + count - n)   -- where the way crosses itself, the sooner is on top
+end
+
+--- One dot of a trail, made when first needed, on a dark ring so it shows on snow and on woods.
+-- Args:
+--   dots: the list it belongs to; n: which; layer: the frame to draw on.
 -- Returns:
 --   the dot, a frame.
-function ns.trail.Dot(dots, n, layer, size)
+function ns.trail.Dot(dots, n, layer)
     local d = dots[n]
     if not d then
         d = CreateFrame("Frame", nil, layer)
@@ -339,8 +356,6 @@ function ns.trail.Dot(dots, n, layer, size)
         end
         dots[n] = d
     end
-    d:SetSize(size, size)
-    for i = 1, 2 do d[i]:SetSize(size * d[i].part, size * d[i].part) end
     return d
 end
 
@@ -381,13 +396,14 @@ function ns.trail.Draw()
             local up, right = p[1] - px, py - p[2]
             if up * up + right * right < (0.93 * yards) ^ 2 then
                 used = used + 1
-                local d = T.Dot(T.small, used, T.near, 6)
+                local d = T.Dot(T.small, used, T.near)
                 d:ClearAllPoints()
                 d:SetPoint("CENTER", Minimap, "CENTER", (right * cos + up * sin) * pixels, (up * cos - right * sin) * pixels)
                 d:Show()
             end
         end
     end
+    for i = 1, used do T.Shade(T.small[i], i, used, 8) end
     for i = used + 1, #T.small do T.small[i]:Hide() end
     used = 0
     if WorldMapFrame and WorldMapFrame.GetCanvas and WorldMapFrame:IsShown() then
@@ -396,17 +412,18 @@ function ns.trail.Draw()
         local levels = WorldMapFrame.GetPinFrameLevelsManager and WorldMapFrame:GetPinFrameLevelsManager()
         T.far:SetFrameLevel(levels and levels:GetValidFrameLevel("PIN_FRAME_LEVEL_FLIGHT_POINT") or 2020)
         local w, h = canvas:GetSize()
-        local size = 9 / math.max(0.01, WorldMapFrame:GetCanvasScale())
+        local size = 11 / math.max(0.01, WorldMapFrame:GetCanvasScale())
         for _, p in ipairs(map and way or {}) do
             local across, down = T.OnMap(map, cont, p[1], p[2])
             if across then
                 used = used + 1
-                local d = T.Dot(T.big, used, T.far, size)
+                local d = T.Dot(T.big, used, T.far)
                 d:ClearAllPoints()
                 d:SetPoint("CENTER", canvas, "TOPLEFT", across * w, -down * h)
                 d:Show()
             end
         end
+        for i = 1, used do T.Shade(T.big[i], i, used, size) end
     end
     for i = used + 1, #T.big do T.big[i]:Hide() end
 end

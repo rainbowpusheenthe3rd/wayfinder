@@ -648,9 +648,16 @@ do
     local oldMap, oldPath, oldFrame, oldWorld = Minimap, ns.Path, CreateFrame, WorldMapFrame
     local function Put(f)
         function f:SetPoint(_, to, _, x, y) self.at = { to, x, y } end
+        function f:SetSize(w) self.wide = w end
+        function f:SetFrameLevel(l) self.level = l end
+        function f:GetFrameLevel() return self.level or 1 end
         return f
     end
-    function CreateFrame(...) return Put(oldFrame(...)) end
+    function CreateFrame(kind, name, parent)
+        local f = Put(oldFrame(kind, name, parent))
+        function f:GetParent() return parent end
+        return f
+    end
     Minimap = Region({ GetZoom = function() return 0 end, GetWidth = function() return 200 end, GetFrameLevel = function() return 1 end })
     WorldMapFrame = Region({ GetMapID = function() return 1439 end, GetCanvasScale = function() return 1 end,
         GetCanvas = function() return Region({ GetSize = function() return 1000, 500 end }) end })
@@ -662,6 +669,10 @@ do
     check(small[2].at[2] > 40 and math.abs(small[2].at[3]) < 0.01, "100 yards east is to the right: " .. small[2].at[2])
     check(not small[3], "a place past the minimap's edge isn't drawn on it")
     check(math.abs(big[3].at[2] - 750) < 0.01 and math.abs(big[3].at[3] + 200) < 0.01, "on the big map at 75, 40: " .. big[3].at[2])
+    local first, last = big[1][2].rgb, big[3][2].rgb
+    check(first[1] == 1 and first[2] > 0.9 and last[3] > 0.8 and last[2] < 0.5, "yellow first, violet last")
+    check(big[1].wide > big[2].wide and big[2].wide > big[3].wide, "and each smaller than the one before")
+    check(big[1].level > big[3].level, "the sooner on top where they cross")
     ns.trailAt = 0; ns.trail.Draw()
     check(not small[1].shown and not big[3].shown, "no way in hand: no dots")
     Minimap, ns.Path, CreateFrame, WorldMapFrame = oldMap, oldPath, oldFrame, oldWorld
