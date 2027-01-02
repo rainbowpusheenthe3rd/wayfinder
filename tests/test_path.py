@@ -81,6 +81,21 @@ def test_under_a_hill_by_the_cave():
     assert path.Toward(1, *seen[-1], *middle(10, 20)) is None
 
 
+def test_the_trail_is_the_way():
+    """The dots to draw start near you, go round the wall and end at the step, evenly spaced and no more than asked for."""
+    rows = ["1" * 60] * 20 + ["0" * 50 + "1" * 10] * 2 + ["1" * 60] * 20
+    lua, path = load(small_land(rows))
+    a, b = middle(5, 5), middle(35, 5)
+    for _ in range(200):
+        if isinstance(path.Toward(1, *a, *b), tuple):
+            break
+    dots = [(d[1], d[2]) for d in path.Trail(60, 12).values()]
+    assert 20 < len(dots) <= 60 and dots[-1] == b and math.dist(dots[0], a) < 25, (len(dots), dots[0], dots[-1])
+    gaps = [math.dist(p, q) for p, q in zip(dots, dots[1:-1])]
+    assert min(gaps) >= 8 and max(gaps) < 22, (min(gaps), max(gaps))
+    assert min(d[1] for d in dots) < middle(0, 48)[1], "it goes round the end of the wall"
+
+
 def test_a_camp_on_a_shelf():
     """A camp on ground too steep to walk is reached from beside it, not through a hole in the hill far away."""
     rows = (["1" * 90] * 4 + ["1" * 10 + "0" * 11 + "1" * 69] * 9 + ["1" * 90] * 6 + ["1" * 84 + "33" + "1" * 4] * 2

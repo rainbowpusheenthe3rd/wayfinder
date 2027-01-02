@@ -642,4 +642,28 @@ do
     me = "Chalice"; Load(today, "d1"); Tick()
     check(Title() == "Fun stop" and WayfinderDB.onceBy.Chalice == nil, "and the other character is where it was")
 end
+
+-- the way on foot as dots: the right side of the minimap, the right place on the big map, and gone when there's none
+do
+    local oldMap, oldPath, oldFrame, oldWorld = Minimap, ns.Path, CreateFrame, WorldMapFrame
+    local function Put(f)
+        function f:SetPoint(_, to, _, x, y) self.at = { to, x, y } end
+        return f
+    end
+    function CreateFrame(...) return Put(oldFrame(...)) end
+    Minimap = Region({ GetZoom = function() return 0 end, GetWidth = function() return 200 end, GetFrameLevel = function() return 1 end })
+    WorldMapFrame = Region({ GetMapID = function() return 1439 end, GetCanvasScale = function() return 1 end,
+        GetCanvas = function() return Region({ GetSize = function() return 1000, 500 end }) end })
+    player.map, player.x, player.y = 1439, 0.25, 0.40   -- world -400 north, -250 west
+    ns.Path = { Trail = function() return { { -300, -250 }, { -400, -350 }, { -400, -750 } } end }
+    ns.trailAt = GetTime(); ns.trail.Draw()
+    local small, big = ns.trail.small, ns.trail.big
+    check(small[1].at[2] == 0 and small[1].at[3] > 40 and small[1].at[3] < 45, "100 yards north is up on the minimap: " .. small[1].at[3])
+    check(small[2].at[2] > 40 and math.abs(small[2].at[3]) < 0.01, "100 yards east is to the right: " .. small[2].at[2])
+    check(not small[3], "a place past the minimap's edge isn't drawn on it")
+    check(math.abs(big[3].at[2] - 750) < 0.01 and math.abs(big[3].at[3] + 200) < 0.01, "on the big map at 75, 40: " .. big[3].at[2])
+    ns.trailAt = 0; ns.trail.Draw()
+    check(not small[1].shown and not big[3].shown, "no way in hand: no dots")
+    Minimap, ns.Path, CreateFrame, WorldMapFrame = oldMap, oldPath, oldFrame, oldWorld
+end
 return ok

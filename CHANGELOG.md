@@ -6,6 +6,8 @@
 
 - Caves, mines, dens and the cities set into the ground have a map of their own: points on their floors with real heights, joined to the hillside at each mouth. One search runs over both, so the guide leads you to the mouth ("N yd to the cave mouth"), along the tunnels ("inside") and back out ("to the way out"). Standing on a cave's roof no longer counts as arriving. The game doesn't tell addons how high you are, so a step with a cave under it is taken to be in the cave; `above = true` on a step says otherwise.
 
+- The way on foot is drawn as yellow dots on the map and the minimap, so you can see why the arrow points away from the pin. The yards line says "round the steep ground" when the walk is much longer than the straight line.
+
 - A camp on a steep shelf is reached from the nearest ground you can walk on. The guide used to lead to a cave mouth up to 300 yards away.
 
 - A quest stop's title carries the name of its quest. Once everything it asks for is done the name turns green with a tick and "done", or "handed in" after that. A quest you haven't picked up says "(not in your log)".

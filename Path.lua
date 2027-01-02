@@ -445,6 +445,27 @@ local function Take(way)
     now.way, now.at, now.state = way, 1, "ready"
 end
 
+--- The rest of the way in hand, for drawing.
+-- Args:
+--   most: the most places wanted; gap: the fewest yards between two of them.
+-- Returns:
+--   a list of { x, y } in world yards from where you are to the step, evenly spaced; empty when there's no way in hand.
+function Path.Trail(most, gap)
+    local out, way = {}, now.way
+    if not way or now.inside or now.state == "straight" then return out end
+    local left = now.left[now.at]
+    local step, due = math.max(gap, left / most), nil
+    due = left - step
+    for i = now.at + 1, #way do
+        if now.left[i] <= due and #out < most - 1 then
+            local x, y = Middle(way[i][1], way[i][2])
+            out[#out + 1], due = { x, y }, now.left[i] - step
+        end
+    end
+    if now.kind ~= "link" then out[#out + 1] = { now.tx, now.ty } end
+    return out
+end
+
 --- Which way to go now, called every tick. All places are world yards on one continent.
 -- Args:
 --   cont: the continent; px, py: you; tx, ty: the step; above: true when the step is on top of a cave, not in it.

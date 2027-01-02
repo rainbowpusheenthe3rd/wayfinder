@@ -305,13 +305,117 @@ local function Heading(step, yards, dN, dW)
     if ns.Path and cont then
         local x, y, rest, kind, whole = ns.Path.Toward(cont, px, py, px + dN, py + dW, step and step.above)
         if x then
-            return math.atan2(y - py, x - px), ("%d yd%s"):format(rest, kind == "cave" and " to the cave mouth"
+            ns.trailAt = GetTime()
+            local round = kind == "there" and rest > 1.4 * yards and rest > yards + 60
+            return math.atan2(y - py, x - px), ("%d yd%s"):format(rest, round and " on foot, round the steep ground" or kind == "cave" and " to the cave mouth"
                 or kind == "inside" and " inside" or kind == "out" and " to the way out"
                 or kind == "link" and " to the portal" or kind == "near" and ", as near as you can walk" or " on foot"),
                 whole
         end
     end
     return math.atan2(dW, dN), ("%d yd"):format(yards)
+end
+
+-- The way on foot, as dots on the map and the minimap (2 Jan 2027: the arrow pointed past the pin, round a mountain, and
+-- nothing showed why, so Luke went round the other side: "really hard").
+ns.trail = { big = {}, small = {}, maps = {} }
+local VIEW = { [true] = { 150, 120, 90, 60, 40, 25 }, [false] = { 233, 200, 167, 133, 100, 67 } }  -- minimap yards by zoom
+
+--- One dot of a trail, made when first needed: yellow on a dark ring, so it shows on snow and on woods.
+-- Args:
+--   dots: the list it belongs to; n: which; layer: the frame to draw on; size: how wide.
+-- Returns:
+--   the dot, a frame.
+function ns.trail.Dot(dots, n, layer, size)
+    local d = dots[n]
+    if not d then
+        d = CreateFrame("Frame", nil, layer)
+        for i, c in ipairs({ { 0, 0, 0, 0.85, 1 }, { 1, 0.85, 0.2, 1, 0.62 } }) do
+            local t = d:CreateTexture(nil, i == 1 and "ARTWORK" or "OVERLAY")
+            t:SetTexture("Interface\\CHARACTERFRAME\\TempPortraitAlphaMask")  -- the game's plain white disc
+            t:SetVertexColor(c[1], c[2], c[3], c[4])
+            t:SetPoint("CENTER")
+            d[i], t.part = t, c[5]
+        end
+        dots[n] = d
+    end
+    d:SetSize(size, size)
+    for i = 1, 2 do d[i]:SetSize(size * d[i].part, size * d[i].part) end
+    return d
+end
+
+--- Where a world place falls on a map, from the map's own corners.
+-- Args:
+--   map: the ui map id; cont: the continent the place is on; x, y: the place in world yards.
+-- Returns:
+--   its place across and down, 0 to 1; or nothing when it's another continent or off the map.
+function ns.trail.OnMap(map, cont, x, y)
+    local m = ns.trail.maps[map]
+    if not m then
+        local c, n, w = World(map, 0, 0)
+        local _, s, e = World(map, 1, 1)
+        m = { c = c, n = n, w = w, s = s, e = e }
+        if c and s and n ~= s and w ~= e then ns.trail.maps[map] = m end
+    end
+    if m.c ~= cont or not m.s or m.n == m.s or m.w == m.e then return end
+    local across, down = (y - m.w) / (m.e - m.w), (x - m.n) / (m.s - m.n)
+    if across >= 0 and across <= 1 and down >= 0 and down <= 1 then return across, down end
+end
+
+--- Draws the way in hand on the minimap, and on the big map while it's open. Called every tick.
+function ns.trail.Draw()
+    local T = ns.trail
+    local cont, px, py = PlayerWorld()
+    local way = cont and ns.Path and ns.trailAt == GetTime() and ns.Path.Trail(60, 12) or {}
+    local used = 0
+    if Minimap and Minimap.GetZoom then
+        T.near = T.near or CreateFrame("Frame", nil, Minimap)
+        T.near:SetFrameLevel((Minimap:GetFrameLevel() or 1) + 2)
+        local inside = IsIndoors and IsIndoors() and true or false
+        local yards = C_Minimap and C_Minimap.GetViewRadius and Call(C_Minimap.GetViewRadius)
+        if not yards or Secret(yards) or yards <= 0 then yards = VIEW[inside][(Minimap:GetZoom() or 0) + 1] or 233 end
+        local pixels = (Minimap:GetWidth() or 140) / 2 / yards
+        local turn = GetCVar and GetCVar("rotateMinimap") == "1" and GetPlayerFacing() or 0
+        local cos, sin = math.cos(turn), math.sin(turn)
+        for _, p in ipairs(way) do
+            local up, right = p[1] - px, py - p[2]
+            if up * up + right * right < (0.93 * yards) ^ 2 then
+                used = used + 1
+                local d = T.Dot(T.small, used, T.near, 6)
+                d:ClearAllPoints()
+                d:SetPoint("CENTER", Minimap, "CENTER", (right * cos + up * sin) * pixels, (up * cos - right * sin) * pixels)
+                d:Show()
+            end
+        end
+    end
+    for i = used + 1, #T.small do T.small[i]:Hide() end
+    used = 0
+    if WorldMapFrame and WorldMapFrame.GetCanvas and WorldMapFrame:IsShown() then
+        local canvas, map = WorldMapFrame:GetCanvas(), WorldMapFrame:GetMapID()
+        T.far = T.far or CreateFrame("Frame", nil, canvas)
+        local levels = WorldMapFrame.GetPinFrameLevelsManager and WorldMapFrame:GetPinFrameLevelsManager()
+        T.far:SetFrameLevel(levels and levels:GetValidFrameLevel("PIN_FRAME_LEVEL_FLIGHT_POINT") or 2020)
+        local w, h = canvas:GetSize()
+        local size = 9 / math.max(0.01, WorldMapFrame:GetCanvasScale())
+        for _, p in ipairs(map and way or {}) do
+            local across, down = T.OnMap(map, cont, p[1], p[2])
+            if across then
+                used = used + 1
+                local d = T.Dot(T.big, used, T.far, size)
+                d:ClearAllPoints()
+                d:SetPoint("CENTER", canvas, "TOPLEFT", across * w, -down * h)
+                d:Show()
+            end
+        end
+    end
+    for i = used + 1, #T.big do T.big[i]:Hide() end
+end
+
+--- Takes the trail off both maps.
+function ns.trail.Clear()
+    for _, dots in ipairs({ ns.trail.small, ns.trail.big }) do
+        for _, d in ipairs(dots) do d:Hide() end
+    end
 end
 
 local function MapName(mapID)
@@ -1807,7 +1911,9 @@ local function Build()
         Update()
         Animate()
         CatchLine()
+        ns.trail.Draw()
     end)
+    frame:HookScript("OnHide", ns.trail.Clear)
     if db.hidden then frame:Hide() end
 end
 
